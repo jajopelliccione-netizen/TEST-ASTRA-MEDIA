@@ -74,7 +74,7 @@
 <main>
 
   <!-- ══════════════════════════ APERTURA ══════════════════════════ -->
-  <section class="sezione apertura">
+  <section class="sezione apertura trama">
     <div class="contenitore apertura-griglia">
       <div>
         <span class="etichetta comparsa">Siti web · Italia</span>
@@ -107,111 +107,90 @@
         </dl>
       </div>
 
-      <div class="comparsa" style="--ritardo:.3s">
+      <div class="comparsa parallasse" data-parallasse="0.08" style="--ritardo:.3s">
         <div class="finestra">
           <div class="finestra-barra">
             <span></span><span></span><span></span>
             <span class="finestra-url">astragency.it</span>
           </div>
-          <pre class="finestra-corpo"><code>&lt;<span class="c-tag">section</span> <span class="c-attr">class</span>=<span class="c-txt">"prenota"</span>&gt;
-  &lt;<span class="c-tag">h2</span>&gt;<span class="c-txt">Prenota un tavolo</span>&lt;/<span class="c-tag">h2</span>&gt;
-
-  &lt;<span class="c-tag">form</span> <span class="c-attr">method</span>=<span class="c-txt">"post"</span>&gt;
-    &lt;<span class="c-tag">label</span>&gt;<span class="c-txt">Quante persone</span>&lt;/<span class="c-tag">label</span>&gt;
-    &lt;<span class="c-tag">input</span> <span class="c-attr">type</span>=<span class="c-txt">"number"</span> <span class="c-attr">min</span>=<span class="c-txt">"1"</span>&gt;
-
-    &lt;<span class="c-tag">button</span>&gt;<span class="c-txt">Prenota</span>&lt;/<span class="c-tag">button</span>&gt;
-  &lt;/<span class="c-tag">form</span>&gt;
-&lt;/<span class="c-tag">section</span>&gt;</code></pre>
+          <pre class="finestra-corpo"><code id="codice" data-codice="&amp;#38;lt;<span class=&quot;c-tag&quot;>section</span> <span class=&quot;c-attr&quot;>class</span>=<span class=&quot;c-txt&quot;>&quot;prenota&quot;</span>&amp;#38;gt;&#10;  &amp;#38;lt;<span class=&quot;c-tag&quot;>h2</span>&amp;#38;gt;<span class=&quot;c-txt&quot;>Prenota un tavolo</span>&amp;#38;lt;/<span class=&quot;c-tag&quot;>h2</span>&amp;#38;gt;&#10;&#10;  &amp;#38;lt;<span class=&quot;c-tag&quot;>form</span> <span class=&quot;c-attr&quot;>method</span>=<span class=&quot;c-txt&quot;>&quot;post&quot;</span>&amp;#38;gt;&#10;    &amp;#38;lt;<span class=&quot;c-tag&quot;>label</span>&amp;#38;gt;<span class=&quot;c-txt&quot;>Quante persone</span>&amp;#38;lt;/<span class=&quot;c-tag&quot;>label</span>&amp;#38;gt;&#10;    &amp;#38;lt;<span class=&quot;c-tag&quot;>input</span> <span class=&quot;c-attr&quot;>type</span>=<span class=&quot;c-txt&quot;>&quot;number&quot;</span> <span class=&quot;c-attr&quot;>min</span>=<span class=&quot;c-txt&quot;>&quot;1&quot;</span>&amp;#38;gt;&#10;&#10;    &amp;#38;lt;<span class=&quot;c-tag&quot;>button</span>&amp;#38;gt;<span class=&quot;c-txt&quot;>Prenota</span>&amp;#38;lt;/<span class=&quot;c-tag&quot;>button</span>&amp;#38;gt;&#10;  &amp;#38;lt;/<span class=&quot;c-tag&quot;>form</span>&amp;#38;gt;&#10;&amp;#38;lt;/<span class=&quot;c-tag&quot;>section</span>&amp;#38;gt;"></code></pre>
         </div>
       </div>
     </div>
   </section>
 
   <!-- ══════════════════════════ COSA FACCIAMO ══════════════════════════ -->
-  <section class="sezione" id="lavoro">
-    <div class="contenitore">
-      <div class="intro-sezione comparsa">
-        <span class="etichetta">Cosa facciamo</span>
-        <h2 class="titolo-sezione">Soltanto siti web, e per questo fatti bene.</h2>
-        <p>
-          Abbiamo smesso di occuparci di social per concentrarci su una cosa sola.
-          Quello che segue è tutto ciò che facciamo: se una richiesta non rientra
-          qui, lo diciamo invece di improvvisare.
-        </p>
+  <!-- Sezione che si aggancia: scorrendo in verticale le schede scorrono in
+       orizzontale. Lo scorrimento fa succedere qualcosa invece di limitarsi
+       a far scendere la pagina. -->
+  <section class="orizzontale" id="lavoro">
+    <div class="orizzontale-fermo">
+      <div class="contenitore">
+        <div class="intro-sezione">
+          <span class="etichetta">Cosa facciamo</span>
+          <h2 class="titolo-sezione rigato">Soltanto siti web, e per questo fatti bene.</h2>
+          <p>
+            Abbiamo smesso di occuparci di social per concentrarci su una cosa sola.
+            Quello che segue è tutto ciò che facciamo.
+          </p>
+        </div>
       </div>
 
-      <div class="griglia griglia--3 comparsa">
-        <article class="scheda">
-          <span class="numero">01</span>
-          <h3>Sito vetrina</h3>
-          <p>
-            Chi siete, cosa fate, dove siete e come vi si contatta. La maggior parte
-            delle attività ha bisogno esattamente di questo, fatto bene.
-          </p>
-        </article>
+      <div class="pista-contenitore">
+        <div class="pista" id="pista">
+          <article class="carta">
+            <span class="carta-numero">01</span>
+            <h3>Sito vetrina</h3>
+            <p>Chi siete, cosa fate, dove siete e come vi si contatta. La maggior parte delle attività ha bisogno esattamente di questo, fatto bene.</p>
+          </article>
+          <article class="carta">
+            <span class="carta-numero">02</span>
+            <h3>Prenotazioni e richieste</h3>
+            <p>Un modulo che funziona davvero e vi arriva via email o su WhatsApp, senza che il cliente debba telefonare negli orari in cui siete occupati.</p>
+          </article>
+          <article class="carta">
+            <span class="carta-numero">03</span>
+            <h3>Negozio online</h3>
+            <p>Catalogo, carrello e pagamenti per chi vende davvero online. Leggero: niente impalcature enormi per vendere venti prodotti.</p>
+          </article>
+          <article class="carta">
+            <span class="carta-numero">04</span>
+            <h3>Rifacimento</h3>
+            <p>Avete già un sito ma è lento, non si legge dal telefono o è fermo a qualche anno fa. Si parte da lì invece di buttare tutto.</p>
+          </article>
+          <article class="carta">
+            <span class="carta-numero">05</span>
+            <h3>Velocità e ricerca</h3>
+            <p>Pagine che si aprono in meno di due secondi e che Google riesce a leggere. È lavoro tecnico, non una formula magica: vi mostriamo i numeri prima e dopo.</p>
+          </article>
+          <article class="carta">
+            <span class="carta-numero">06</span>
+            <h3>Manutenzione</h3>
+            <p>Aggiornamenti, modifiche ai contenuti, controllo che tutto risponda. Mensile o a chiamata, come preferite.</p>
+          </article>
+        </div>
+      </div>
 
-        <article class="scheda">
-          <span class="numero">02</span>
-          <h3>Prenotazioni e richieste</h3>
-          <p>
-            Un modulo che funziona davvero e vi arriva via email o su WhatsApp, senza
-            che il cliente debba telefonare negli orari in cui siete occupati.
-          </p>
-        </article>
-
-        <article class="scheda">
-          <span class="numero">03</span>
-          <h3>Negozio online</h3>
-          <p>
-            Catalogo, carrello e pagamenti per chi vende davvero online. Leggero:
-            niente impalcature enormi per vendere venti prodotti.
-          </p>
-        </article>
-
-        <article class="scheda">
-          <span class="numero">04</span>
-          <h3>Rifacimento</h3>
-          <p>
-            Avete già un sito ma è lento, non si legge dal telefono o è fermo a
-            qualche anno fa. Si parte da lì invece di buttare tutto.
-          </p>
-        </article>
-
-        <article class="scheda">
-          <span class="numero">05</span>
-          <h3>Velocità e ricerca</h3>
-          <p>
-            Pagine che si aprono in meno di due secondi e che Google riesce a leggere.
-            È lavoro tecnico, non una formula magica: vi mostriamo i numeri prima e dopo.
-          </p>
-        </article>
-
-        <article class="scheda">
-          <span class="numero">06</span>
-          <h3>Manutenzione</h3>
-          <p>
-            Aggiornamenti, modifiche ai contenuti, controllo che tutto risponda.
-            Mensile o a chiamata, come preferite.
-          </p>
-        </article>
+      <div class="contenitore">
+        <div class="pista-barra"><span id="pista-riempimento"></span></div>
       </div>
     </div>
   </section>
 
   <!-- ══════════════════════════ COME LAVORIAMO ══════════════════════════ -->
-  <section class="sezione sezione--alt" id="metodo">
+  <section class="sezione sezione--alt trama" id="metodo">
     <div class="contenitore metodo">
       <div class="metodo-fisso comparsa">
         <span class="etichetta">Come lavoriamo</span>
-        <h2 class="titolo-sezione">Cinque passaggi, nessuna sorpresa.</h2>
+        <h2 class="titolo-sezione rigato">Cinque passaggi, nessuna sorpresa.</h2>
         <p class="testo-tenue">
           Sapete in ogni momento a che punto siamo e cosa manca. Il preventivo è
           fisso: se qualcosa cambia strada facendo, se ne parla prima.
         </p>
       </div>
 
-      <div class="metodo-passi">
+      <div class="metodo-passi" id="metodo-passi">
+        <div class="metodo-linea" aria-hidden="true"><span id="metodo-riempimento"></span></div>
         <div class="passo comparsa">
           <div class="passo-numero">01</div>
           <div>
@@ -275,7 +254,7 @@
     <div class="contenitore">
       <div class="intro-sezione comparsa">
         <span class="etichetta">Lavori</span>
-        <h2 class="titolo-sezione">Attività che seguiamo.</h2>
+        <h2 class="titolo-sezione rigato">Attività che seguiamo.</h2>
         <p>Date un'occhiata ai siti e ai canali che gestiamo per loro.</p>
       </div>
 
@@ -294,11 +273,11 @@
   </section>
 
   <!-- ══════════════════════════ PACCHETTI ══════════════════════════ -->
-  <section class="sezione sezione--alt" id="pacchetti">
+  <section class="sezione sezione--alt trama" id="pacchetti">
     <div class="contenitore">
       <div class="intro-sezione comparsa">
         <span class="etichetta">Pacchetti</span>
-        <h2 class="titolo-sezione">Tre punti di partenza.</h2>
+        <h2 class="titolo-sezione rigato">Tre punti di partenza.</h2>
         <p>
           Il prezzo dipende da quante pagine servono e da cosa deve fare il sito,
           quindi lo scriviamo dopo aver parlato con voi. Nessun costo nascosto e
@@ -362,7 +341,7 @@
     <div class="contenitore">
       <div class="intro-sezione comparsa">
         <span class="etichetta">Domande</span>
-        <h2 class="titolo-sezione">Quelle che ci fanno sempre.</h2>
+        <h2 class="titolo-sezione rigato">Quelle che ci fanno sempre.</h2>
       </div>
 
       <div class="comparsa">
@@ -424,12 +403,32 @@
     </div>
   </section>
 
+  <!-- ══════════════════════════ FASCIA ══════════════════════════ -->
+  <!-- Unica sezione scura: dopo sei blocchi chiari serve uno stacco, e cade
+       giusto prima della richiesta di contatto. -->
+  <section class="fascia">
+    <div class="contenitore fascia-griglia">
+      <div class="comparsa">
+        <h2 class="fascia-titolo">
+          Un sito che non vi fa<br />perdere clienti<span class="punto">.</span>
+        </h2>
+      </div>
+      <div class="comparsa" style="--ritardo:.1s">
+        <p class="fascia-testo">
+          Mezz'ora al telefono per capire se possiamo esservi utili. Se la risposta
+          è no, ve lo diciamo e non vi facciamo perdere altro tempo.
+        </p>
+        <a href="#contatti" class="btn btn--chiaro">Parliamone</a>
+      </div>
+    </div>
+  </section>
+
   <!-- ══════════════════════════ CONTATTI ══════════════════════════ -->
   <section class="sezione sezione--alt" id="contatti">
     <div class="contenitore contatti-griglia">
       <div class="comparsa">
         <span class="etichetta">Contatti</span>
-        <h2 class="titolo-sezione">Raccontateci l'attività.</h2>
+        <h2 class="titolo-sezione rigato">Raccontateci l'attività.</h2>
         <p class="testo-tenue" style="margin-bottom:36px">
           Rispondiamo entro un giorno lavorativo. Se preferite sentirvi a voce,
           scrivetelo nel messaggio e vi chiamiamo noi.
@@ -508,7 +507,7 @@
     <div class="contenitore">
       <div class="intro-sezione comparsa">
         <span class="etichetta">Partner</span>
-        <h2 class="titolo-sezione">Lavorate con attività che hanno bisogno di un sito?</h2>
+        <h2 class="titolo-sezione rigato">Lavorate con attività che hanno bisogno di un sito?</h2>
         <p>
           Commercialisti, tipografie, consulenti: se incontrate spesso attività senza
           un sito decente, parliamone. Niente catene di segnalazioni, solo un accordo

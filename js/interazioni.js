@@ -41,6 +41,86 @@
     daMostrare.forEach((el) => osservatore.observe(el));
   }
 
+
+  /* ── Il filetto sotto i titoli si disegna quando entrano ─────────── */
+  document.querySelectorAll('.rigato').forEach((titolo) => {
+    if (calmo.matches || !('IntersectionObserver' in window)) {
+      titolo.classList.add('vista');
+      return;
+    }
+    const o = new IntersectionObserver(
+      (v) => {
+        if (!v[0].isIntersecting) return;
+        titolo.classList.add('vista');
+        o.disconnect();
+      },
+      { threshold: 0.4 },
+    );
+    o.observe(titolo);
+  });
+
+  /* ── Sezione agganciata: si scorre in giu', le schede vanno di lato ──
+     L'altezza della sezione dipende da quanto e' larga la pista: cosi' il
+     percorso verticale e quello orizzontale finiscono insieme, senza un
+     tratto morto alla fine. */
+  const sezioneOriz = document.querySelector('.orizzontale');
+  const pista = document.getElementById('pista');
+  const riempimentoPista = document.getElementById('pista-riempimento');
+  const agganciabile = () => !calmo.matches && window.innerWidth > 640;
+
+  function misuraPista() {
+    if (!sezioneOriz || !pista) return 0;
+    if (!agganciabile()) {
+      sezioneOriz.style.height = '';
+      pista.style.transform = '';
+      return 0;
+    }
+    const corsa = Math.max(0, pista.scrollWidth - window.innerWidth + 24);
+    // Un po' di respiro in cima e in fondo: la sezione resta ferma un
+    // istante prima di iniziare a spostare le schede.
+    sezioneOriz.style.height = `${window.innerHeight + corsa + window.innerHeight * 0.3}px`;
+    return corsa;
+  }
+
+  let corsaPista = misuraPista();
+
+  function muoviPista() {
+    if (!sezioneOriz || !pista || !agganciabile() || corsaPista <= 0) return;
+    const r = sezioneOriz.getBoundingClientRect();
+    const percorribile = sezioneOriz.offsetHeight - window.innerHeight;
+    const quota = Math.min(1, Math.max(0, -r.top / percorribile));
+    pista.style.transform = `translate3d(${-quota * corsaPista}px,0,0)`;
+    if (riempimentoPista) riempimentoPista.style.width = `${quota * 100}%`;
+  }
+
+  /* ── Metodo: la linea si riempie fino al passo che si sta leggendo ── */
+  const passiBlocco = document.getElementById('metodo-passi');
+  const riempimentoMetodo = document.getElementById('metodo-riempimento');
+
+  function riempiMetodo() {
+    if (!passiBlocco || !riempimentoMetodo || calmo.matches) return;
+    const r = passiBlocco.getBoundingClientRect();
+    const meta = window.innerHeight * 0.52;
+    const quota = Math.min(1, Math.max(0, (meta - r.top) / r.height));
+    riempimentoMetodo.style.height = `${quota * 100}%`;
+    passiBlocco.classList.toggle('pronto', quota > 0 && quota < 1);
+  }
+
+  /* ── Parallasse: la finestra del codice resta un po' indietro ─────── */
+  const conParallasse = document.querySelectorAll('.parallasse');
+
+  function muoviParallasse() {
+    if (calmo.matches) return;
+    conParallasse.forEach((el) => {
+      const fattore = parseFloat(el.dataset.parallasse || '0.08');
+      const r = el.getBoundingClientRect();
+      // Solo mentre e' in vista: fuori non serve calcolare niente
+      if (r.bottom < 0 || r.top > window.innerHeight) return;
+      const dal_centro = r.top + r.height / 2 - window.innerHeight / 2;
+      el.style.transform = `translate3d(0, ${-dal_centro * fattore}px, 0)`;
+    });
+  }
+
   /* ── Barra di avanzamento e bordo dell'intestazione ─────────────── */
   const avanzamento = document.getElementById('avanzamento');
   const intestazione = document.getElementById('intestazione');
@@ -52,6 +132,10 @@
     if (intestazione) {
       intestazione.classList.toggle('staccata', window.scrollY > 8);
     }
+
+    muoviPista();
+    riempiMetodo();
+    muoviParallasse();
 
     if (avanzamento && !calmo.matches) {
       const percorribile = document.documentElement.scrollHeight - window.innerHeight;
@@ -67,7 +151,10 @@
   }
 
   window.addEventListener('scroll', allaScroll, { passive: true });
-  window.addEventListener('resize', allaScroll);
+  window.addEventListener('resize', () => {
+    corsaPista = misuraPista();
+    allaScroll();
+  });
   allaLettura();
 
   /* ── Passo del metodo che si sta leggendo ───────────────────────────
@@ -106,6 +193,68 @@
       window.scrollTo({ top: y, behavior: calmo.matches ? 'auto' : 'smooth' });
     });
   });
+
+
+  /* ── Il codice in apertura si scrive da solo ─────────────────────────
+     Mostra il mestiere invece di raccontarlo. Il testo sta in un attributo
+     dell'HTML: se JavaScript non parte, lo si stampa tutto insieme e la
+     pagina resta identica. */
+  const riquadroCodice = document.getElementById('codice');
+  if (riquadroCodice) {
+    const sorgente = riquadroCodice.dataset.codice || '';
+
+    const scriviTutto = () => {
+      riquadroCodice.innerHTML = sorgente;
+    };
+
+    if (calmo.matches || !('IntersectionObserver' in window)) {
+      scriviTutto();
+    } else {
+      // Si scrive carattere per carattere ma rispettando i tag: inserire
+      // mezzo tag nel DOM lo spezzerebbe. Quindi si avanza sul sorgente e
+      // si riscrive ogni volta la parte gia' battuta, saltando i tag interi.
+      let i = 0;
+      const velocita = 9; // millisecondi per carattere
+
+      const batti = () => {
+        if (i >= sorgente.length) {
+          riquadroCodice.classList.remove('batte');
+          return;
+        }
+        // salta il tag o l'entita' tutta intera
+        if (sorgente[i] === '<') i = sorgente.indexOf('>', i) + 1;
+        else if (sorgente[i] === '&') i = sorgente.indexOf(';', i) + 1;
+        else i++;
+
+        riquadroCodice.innerHTML = sorgente.slice(0, i);
+        setTimeout(batti, velocita);
+      };
+
+      const avvio = new IntersectionObserver(
+        (v) => {
+          if (!v[0].isIntersecting) return;
+          avvio.disconnect();
+          riquadroCodice.classList.add('batte');
+          batti();
+        },
+        { threshold: 0.3 },
+      );
+      avvio.observe(riquadroCodice);
+    }
+  }
+
+  /* ── Alone che segue il puntatore sulle schede ───────────────────────
+     Solo dove c'e' un puntatore vero: sul telefono non ha senso e
+     costerebbe calcoli a ogni tocco. */
+  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches && !calmo.matches) {
+    document.querySelectorAll('.carta').forEach((carta) => {
+      carta.addEventListener('pointermove', (e) => {
+        const r = carta.getBoundingClientRect();
+        carta.style.setProperty('--mx', `${e.clientX - r.left}px`);
+        carta.style.setProperty('--my', `${e.clientY - r.top}px`);
+      });
+    });
+  }
 
   /* ── Banner dei cookie ──────────────────────────────────────────── */
   const banner = document.getElementById('cookie-banner');

@@ -1106,3 +1106,384 @@ h4 {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   INTERAZIONI ALLO SCORRIMENTO
+   Lo scorrimento deve far succedere qualcosa, non solo far scendere la
+   pagina. Tutto quello che segue resta pero' dentro la stessa grammatica:
+   un accento solo, bordi sottili, nessun bagliore.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Trama a puntini: texture tecnica, non decorazione ───────────────── */
+
+.trama {
+  position: relative;
+}
+.trama::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle at 1px 1px, var(--linea-forte) 1px, transparent 0);
+  background-size: 22px 22px;
+  /* Sfuma ai bordi: un reticolo che si interrompe di netto si vede come un
+     rettangolo appiccicato sopra. */
+  -webkit-mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, #000 35%, transparent 75%);
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 40%, #000 35%, transparent 75%);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.trama > * {
+  position: relative;
+}
+
+/* ── Filetto che si disegna sotto il titolo ──────────────────────────── */
+
+.rigato {
+  position: relative;
+  padding-bottom: 18px;
+}
+.rigato::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 56px;
+  height: 2px;
+  background: var(--accento);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.7s var(--curva) 0.15s;
+}
+.comparsa.vista .rigato::after,
+.vista.rigato::after,
+.rigato.vista::after {
+  transform: scaleX(1);
+}
+
+/* ── Sezione agganciata con scorrimento orizzontale ──────────────────── */
+
+.orizzontale {
+  /* L'altezza decide quanto scorrimento verticale serve per attraversare
+     le schede. La imposta il JS sulla larghezza reale della pista; questo
+     e' il valore di ripiego. */
+  height: 320vh;
+  border-top: 1px solid var(--linea);
+  position: relative;
+}
+.orizzontale-fermo {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 40px;
+  overflow: hidden;
+}
+.orizzontale .intro-sezione {
+  margin-bottom: 0;
+}
+
+.pista-contenitore {
+  overflow: hidden;
+}
+.pista {
+  display: flex;
+  gap: 20px;
+  padding-left: max(var(--gutter), calc((100vw - var(--larghezza)) / 2 + var(--gutter)));
+  will-change: transform;
+}
+
+.carta {
+  flex: 0 0 330px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  padding: 30px 28px;
+  background: var(--bg);
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.3s, transform 0.4s var(--curva);
+}
+/* Alone che segue il puntatore: si accorge della presenza del mouse senza
+   lampeggiare. Le coordinate le scrive il JS. */
+.carta::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    260px circle at var(--mx, 50%) var(--my, 0%),
+    rgba(59, 53, 126, 0.07),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 0.35s;
+  pointer-events: none;
+}
+.carta:hover {
+  border-color: var(--linea-forte);
+}
+.carta:hover::before {
+  opacity: 1;
+}
+.carta > * {
+  position: relative;
+}
+.carta-numero {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--accento);
+  display: block;
+  margin-bottom: 18px;
+}
+.carta h3 {
+  font-size: 1.1rem;
+  margin-bottom: 10px;
+}
+.carta p {
+  color: var(--tenue);
+  font-size: 0.95rem;
+}
+
+.pista-barra {
+  height: 2px;
+  background: var(--linea);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.pista-barra span {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--accento);
+  transform-origin: 0 50%;
+}
+
+/* ── Metodo: linea che si riempie mentre si legge ────────────────────── */
+
+.metodo-passi {
+  position: relative;
+  padding-left: 0;
+}
+.metodo-linea {
+  position: absolute;
+  left: 26px;
+  top: 6px;
+  bottom: 6px;
+  width: 1px;
+  background: var(--linea);
+}
+.metodo-linea span {
+  display: block;
+  width: 100%;
+  height: 0;
+  background: var(--accento);
+  transition: height 0.15s linear;
+}
+.passo {
+  position: relative;
+}
+.passo-numero {
+  position: relative;
+  z-index: 1;
+  /* Il numero sta sopra la linea e se ne ritaglia un pezzo: va centrato
+     sulla linea, altrimenti il buco cade di lato e la linea sembra rotta
+     a caso invece che scandita. */
+  text-align: center;
+  background: var(--bg-alt);
+  padding: 4px 0 7px;
+  width: 54px;
+}
+.passo.attivo .passo-numero {
+  color: var(--accento);
+}
+/* Il passo che si sta leggendo emerge appena: il resto arretra. */
+.passo h3,
+.passo p {
+  transition: opacity 0.4s var(--curva);
+}
+.metodo-passi.pronto .passo:not(.attivo) h3,
+.metodo-passi.pronto .passo:not(.attivo) p {
+  opacity: 0.45;
+}
+
+/* ── Parallasse ──────────────────────────────────────────────────────── */
+
+.parallasse {
+  will-change: transform;
+}
+
+/* ── Schermi medi ────────────────────────────────────────────────────── */
+
+@media (max-width: 960px) {
+  .carta {
+    flex-basis: 300px;
+  }
+}
+
+/* ── Telefono: niente aggancio ────────────────────────────────────────
+   Agganciare una sezione sul telefono toglie il controllo a chi scorre col
+   dito, e su iOS fa a pugni con la barra del browser che compare e sparisce.
+   Le schede restano in orizzontale, ma si scorrono a dito. */
+
+@media (max-width: 640px) {
+  .orizzontale {
+    height: auto;
+  }
+  .orizzontale-fermo {
+    position: static;
+    height: auto;
+    padding: 64px 0;
+    gap: 28px;
+  }
+  .pista-contenitore {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .pista-contenitore::-webkit-scrollbar {
+    display: none;
+  }
+  .pista {
+    transform: none !important;
+    padding-left: var(--gutter);
+    padding-right: var(--gutter);
+  }
+  .carta {
+    flex-basis: 78vw;
+    scroll-snap-align: start;
+  }
+  .trama::before {
+    background-size: 18px 18px;
+  }
+  .metodo-linea {
+    left: 18px;
+  }
+  .passo-numero {
+    width: 38px;
+  }
+}
+
+/* ── Chi ha chiesto meno movimento ───────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .orizzontale {
+    height: auto;
+  }
+  .orizzontale-fermo {
+    position: static;
+    height: auto;
+    padding: 80px 0;
+  }
+  .pista-contenitore {
+    overflow-x: auto;
+  }
+  .pista {
+    transform: none !important;
+  }
+  .rigato::after {
+    transform: scaleX(1);
+  }
+  .parallasse {
+    transform: none !important;
+  }
+  .metodo-passi.pronto .passo:not(.attivo) h3,
+  .metodo-passi.pronto .passo:not(.attivo) p {
+    opacity: 1;
+  }
+}
+
+/* Cursore lampeggiante mentre il codice si scrive */
+.finestra-corpo code.batte::after {
+  content: '▍';
+  color: var(--accento);
+  animation: lampeggia 1s steps(2) infinite;
+}
+@keyframes lampeggia {
+  to {
+    opacity: 0;
+  }
+}
+/* Il riquadro non deve accorciarsi e allungarsi mentre si riempie */
+.finestra-corpo {
+  min-height: 268px;
+}
+@media (max-width: 640px) {
+  .finestra-corpo {
+    min-height: 220px;
+  }
+}
+
+/* ── Fascia scura: lo stacco in una pagina tutta chiara ──────────────── */
+
+.fascia {
+  background: var(--inchiostro);
+  color: #f3f3f6;
+  padding: 96px 0;
+  position: relative;
+  overflow: hidden;
+}
+/* Stessa trama a puntini dell'altro lato, in negativo */
+.fascia::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.14) 1px, transparent 0);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 70% at 70% 50%, #000 20%, transparent 72%);
+  mask-image: radial-gradient(ellipse 70% 70% at 70% 50%, #000 20%, transparent 72%);
+  pointer-events: none;
+}
+.fascia > * {
+  position: relative;
+}
+
+.fascia-griglia {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  gap: 56px;
+  align-items: center;
+}
+.fascia-titolo {
+  font-size: clamp(1.8rem, 4vw, 2.7rem);
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+}
+/* Il punto in accento: un dettaglio solo, dove si posa l'occhio alla fine
+   della frase. */
+.fascia-titolo .punto {
+  color: #8b82e8;
+}
+.fascia-testo {
+  color: #b4b4c4;
+  margin-bottom: 26px;
+  max-width: 44ch;
+}
+.btn--chiaro {
+  /* Bianco pieno: sul fondo scuro un grigio chiaro si legge come spento */
+  background: #fff;
+  color: var(--inchiostro);
+  font-weight: 600;
+}
+.btn--chiaro:hover {
+  background: #fff;
+}
+
+@media (max-width: 960px) {
+  .fascia-griglia {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+}
+@media (max-width: 640px) {
+  .fascia {
+    padding: 64px 0;
+  }
+}
+
+/* L'apertura ha la trama piu' discreta: sotto ci sta del testo da leggere */
+.apertura.trama::before {
+  -webkit-mask-image: radial-gradient(ellipse 60% 70% at 78% 35%, #000 10%, transparent 70%);
+  mask-image: radial-gradient(ellipse 60% 70% at 78% 35%, #000 10%, transparent 70%);
+  opacity: 0.6;
+}
