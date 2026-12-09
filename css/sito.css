@@ -1715,3 +1715,53 @@ h4 {
     right: 22px;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   TELEFONO: BERSAGLI DA TOCCARE
+   Un dito non e' un puntatore. Apple e Google indicano 44px come lato
+   minimo di qualcosa da toccare; sotto, si sbaglia bersaglio e si tocca il
+   vicino. Qui diversi pulsanti stavano a 31px.
+   Si alza l'area toccabile, non necessariamente il disegno: il riquadro
+   resta discreto, ma prende il dito.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+@media (max-width: 640px) {
+  .btn {
+    min-height: 44px;
+  }
+  .btn--piccolo {
+    font-size: 0.86rem;
+    padding: 10px 14px;
+    min-height: 44px;
+  }
+
+  /* I collegamenti ai siti dei clienti erano pastiglie da 31px */
+  .cliente-link a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    padding: 0 13px;
+    font-size: 0.78rem;
+  }
+
+  .vetrina-nav button {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* Le domande si aprono toccando la riga: deve essere comoda */
+  .domanda summary {
+    padding: 20px 0;
+    min-height: 60px;
+  }
+
+  .recapito dt {
+    font-size: 0.78rem;
+  }
+
+  /* Anche il menu del piede: collegamenti incolonnati e stretti */
+  .piede-colonna a {
+    padding: 7px 0;
+    margin-bottom: 0;
+  }
+}
