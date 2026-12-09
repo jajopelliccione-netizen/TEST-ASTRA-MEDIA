@@ -1087,23 +1087,36 @@ h4 {
 
 /* ── Chi ha chiesto meno movimento ───────────────────────────────────── */
 
+/* ── Chi ha chiesto meno movimento ─────────────────────────────────────
+   Non si spegne tutto. Si distingue fra due cose diverse:
+
+   · quello che si muove DA SOLO — testo che si scrive, cursore che
+     lampeggia, parallasse — e che va tolto, perche' e' movimento che
+     nessuno ha chiesto;
+   · quello che si muove SOLO SE SI SCORRE — schede che vanno di lato,
+     linea che si riempie, barra di avanzamento. Li' e' la mano
+     dell'utente a muovere tutto: se si ferma, si ferma.
+
+   Resta quindi un sito che reagisce, senza niente che si agiti da solo. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
+  /* Comparsa senza spostamento: resta la dissolvenza, che non da' il senso
+     di movimento nello spazio. */
   .comparsa {
-    opacity: 1;
     transform: none;
-    transition: none;
+    transition: opacity 0.3s linear;
   }
-  .avanzamento {
+  .comparsa.vista {
+    transform: none;
+  }
+  /* Niente che si anima per conto suo */
+  .finestra-corpo code.batte::after {
     display: none;
   }
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+  .parallasse {
+    transform: none !important;
   }
 }
 
@@ -1179,6 +1192,9 @@ h4 {
   justify-content: center;
   gap: 40px;
   overflow: hidden;
+  /* L'intestazione e' appiccicata e copre i primi 68px: senza questo
+     margine il titolo della sezione ci finisce sotto. */
+  padding-top: 68px;
 }
 .orizzontale .intro-sezione {
   margin-bottom: 0;
@@ -1367,29 +1383,9 @@ h4 {
 /* ── Chi ha chiesto meno movimento ───────────────────────────────────── */
 
 @media (prefers-reduced-motion: reduce) {
-  .orizzontale {
-    height: auto;
-  }
-  .orizzontale-fermo {
-    position: static;
-    height: auto;
-    padding: 80px 0;
-  }
-  .pista-contenitore {
-    overflow-x: auto;
-  }
-  .pista {
-    transform: none !important;
-  }
-  .rigato::after {
-    transform: scaleX(1);
-  }
+  /* La sezione agganciata resta: si muove solo mentre si scorre. */
   .parallasse {
     transform: none !important;
-  }
-  .metodo-passi.pronto .passo:not(.attivo) h3,
-  .metodo-passi.pronto .passo:not(.attivo) p {
-    opacity: 1;
   }
 }
 
@@ -1486,4 +1482,235 @@ h4 {
   -webkit-mask-image: radial-gradient(ellipse 60% 70% at 78% 35%, #000 10%, transparent 70%);
   mask-image: radial-gradient(ellipse 60% 70% at 78% 35%, #000 10%, transparent 70%);
   opacity: 0.6;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+   PRESENZA VISIVA
+   La struttura funzionava ma restava troppo asciutta. Quello che segue
+   aggiunge peso senza cambiare grammatica: niente neon, niente gradienti
+   sui testi. Si lavora su scala, profondita' e dettaglio.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Scala tipografica piu' decisa ───────────────────────────────────── */
+
+.titolo-grande {
+  font-size: clamp(2.4rem, 6.4vw, 4.3rem);
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+}
+.titolo-sezione {
+  font-size: clamp(1.8rem, 4vw, 2.8rem);
+  letter-spacing: -0.032em;
+}
+.apertura .sottotitolo {
+  font-size: 1.18rem;
+  max-width: 44ch;
+}
+
+/* ── Numero grande dietro l'etichetta di sezione ──────────────────────
+   Da' profondita' e scandisce la pagina. Decorativo ma non casuale: il
+   numero corrisponde all'ordine reale delle sezioni. */
+
+.intro-sezione,
+.metodo-fisso,
+.contatti-griglia > div:first-child {
+  position: relative;
+}
+.numero-fantasma {
+  position: absolute;
+  top: -42px;
+  left: -14px;
+  font-family: var(--mono);
+  font-size: 7.5rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--inchiostro);
+  opacity: 0.045;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+.intro-sezione > *:not(.numero-fantasma),
+.metodo-fisso > *:not(.numero-fantasma) {
+  position: relative;
+  z-index: 1;
+}
+
+/* ── Schede: profondita' e un dettaglio che si accende ───────────────── */
+
+.carta {
+  background: var(--superficie);
+  box-shadow: 0 1px 2px rgba(22, 22, 29, 0.03);
+}
+.carta:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 2px 4px rgba(22, 22, 29, 0.04), 0 18px 36px -20px rgba(22, 22, 29, 0.22);
+}
+/* Tacca d'accento nell'angolo: si allunga al passaggio del mouse */
+.carta::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 2px;
+  background: var(--accento);
+  transition: width 0.4s var(--curva);
+}
+.carta:hover::after {
+  width: 76px;
+}
+
+.carta-icona {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--linea);
+  border-radius: 9px;
+  color: var(--accento);
+  background: var(--accento-velo);
+  margin-bottom: 20px;
+}
+.carta-icona svg {
+  width: 21px;
+  height: 21px;
+}
+.carta-numero {
+  position: absolute;
+  top: 26px;
+  right: 26px;
+  margin: 0;
+  color: var(--linea-forte);
+}
+
+/* ── Fatti dell'apertura: piu' presenti ──────────────────────────────── */
+
+.fatti {
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(22, 22, 29, 0.03), 0 14px 30px -24px rgba(22, 22, 29, 0.25);
+}
+.fatto {
+  background: var(--superficie);
+}
+.fatto dd {
+  color: var(--accento);
+}
+
+/* ── Finestra del codice: piu' stacco dal fondo ──────────────────────── */
+
+.finestra {
+  box-shadow: 0 1px 2px rgba(22, 22, 29, 0.05), 0 28px 60px -28px rgba(22, 22, 29, 0.3);
+}
+
+/* ── Pacchetti: quello consigliato domina ────────────────────────────── */
+
+.piano {
+  background: var(--superficie);
+  box-shadow: 0 1px 2px rgba(22, 22, 29, 0.03);
+}
+.piano--scelto {
+  background: var(--inchiostro);
+  border-color: var(--inchiostro);
+  color: #f3f3f6;
+  box-shadow: 0 2px 6px rgba(22, 22, 29, 0.08), 0 28px 56px -28px rgba(22, 22, 29, 0.4);
+  /* Sporge sulle altre due: si capisce qual e' il consiglio senza bisogno
+     di scriverci sopra "il piu' scelto". */
+  transform: translateY(-14px);
+  padding-top: 46px;
+  padding-bottom: 46px;
+}
+.piano--scelto .piano-nome {
+  color: #9b92f0;
+}
+.piano--scelto .piano-nota {
+  color: #b4b4c4;
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+}
+.piano--scelto li {
+  color: #e6e6ee;
+}
+.piano--scelto li::before {
+  border-color: #9b92f0;
+}
+.piano--scelto .btn--pieno {
+  background: #fff;
+  color: var(--inchiostro);
+  font-weight: 600;
+}
+.piano--scelto .btn--pieno:hover {
+  background: #e9e9f2;
+}
+
+/* ── Domande: fondo appena tinto d'accento ───────────────────────────── */
+
+#domande {
+  background: linear-gradient(180deg, var(--accento-velo) 0%, var(--bg) 70%);
+}
+.domanda summary {
+  font-size: 1.05rem;
+  transition: color 0.2s;
+}
+.domanda summary:hover {
+  color: var(--accento);
+}
+
+/* ── Vetrina: stesso trattamento delle schede ────────────────────────── */
+
+.cliente {
+  background: var(--superficie);
+  box-shadow: 0 1px 2px rgba(22, 22, 29, 0.03);
+}
+.cliente:hover {
+  box-shadow: 0 2px 4px rgba(22, 22, 29, 0.04), 0 16px 32px -20px rgba(22, 22, 29, 0.2);
+}
+
+/* ── Piede piu' sostanzioso ──────────────────────────────────────────── */
+
+.piede {
+  background: var(--inchiostro);
+  color: #c8c8d4;
+  border-top: none;
+  padding: 72px 0 36px;
+}
+.piede-marchio img {
+  /* Nel piede il fondo torna scuro: ci va il logo originale */
+  content: url('../logo.png');
+  height: 34px;
+}
+.piede-marchio p {
+  color: #8d8da0;
+}
+.piede-colonna h4 {
+  color: #6e6e85;
+}
+.piede-colonna a {
+  color: #c8c8d4;
+}
+.piede-colonna a:hover {
+  color: #fff;
+}
+.piede-sotto {
+  border-top-color: rgba(255, 255, 255, 0.1);
+  color: #6e6e85;
+}
+
+/* ── Telefono ────────────────────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  .numero-fantasma {
+    font-size: 5rem;
+    top: -26px;
+    left: -6px;
+  }
+  .piano--scelto {
+    transform: none;
+    padding-top: 32px;
+    padding-bottom: 32px;
+  }
+  .carta-numero {
+    top: 22px;
+    right: 22px;
+  }
 }

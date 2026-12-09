@@ -14,13 +14,17 @@ function setState(state) {
   loggedOut.forEach(id => show(id, state === 'out'));
   logoutIds.forEach(id => show(id, state !== 'out'));
 
-  const isPanel = state === 'admin' || state === 'client';
+  // Solo i clienti vedono il pulsante del pannello. L'admin raggiunge il
+  // suo da /admin: un "Pannello Admin" sul sito pubblico non serve a
+  // nessun visitatore e dice a tutti che quel pannello esiste.
+  const isPanel = state === 'client';
   panelIds.forEach(id => show(id, isPanel));
 
   if (isPanel) {
-    const label = state === 'admin' ? 'Pannello Admin' : 'Pannello Cliente';
-    const href  = state === 'admin' ? '/admin/dashboard.html' : '/client/dashboard.html';
-    panelIds.forEach(id => { const n = el(id); if (n) { n.textContent = label; n.href = href; } });
+    panelIds.forEach(id => {
+      const n = el(id);
+      if (n) { n.textContent = 'Area clienti'; n.href = '/client/dashboard.html'; }
+    });
   }
 }
 
