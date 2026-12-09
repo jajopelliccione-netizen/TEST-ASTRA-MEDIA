@@ -1,0 +1,1108 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   Astra Agency — sito pubblico
+   ───────────────────────────────────────────────────────────────────────
+   Scelte di fondo, perche' sono deliberate e non vanno annacquate dopo:
+
+   · Fondo chiaro, non nero con neon. Il viola acceso su nero con i testi in
+     gradiente e' diventato l'aspetto riconoscibile delle pagine generate:
+     qui si vende lavoro artigianale, e l'aspetto deve dirlo.
+   · IBM Plex Sans e Mono. Nate per l'ingegneria, e soprattutto non sono i
+     caratteri che escono per difetto da un generatore. Il monospaziato
+     sulle etichette dice "chi ha fatto questo sito scrive codice" senza
+     bisogno di travestimenti.
+   · Un accento solo, indigo profondo, imparentato con il viola del logo ma
+     desaturato. Usato con parsimonia: se e' ovunque, non indica niente.
+   · Bordi a un pixel al posto delle ombre colorate. Niente bagliori.
+   · Testo allineato a sinistra. Tutto centrato e' la posa del modello.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Neutri con una leggerissima deriva verso l'accento: un grigio
+     perfettamente neutro si legge come "non scelto". */
+  --bg: #fcfcfd;
+  --bg-alt: #f4f4f8;
+  --superficie: #ffffff;
+  --inchiostro: #16161d;
+  --inchiostro-tenue: #3b3b47;
+  --tenue: #5c5c66;
+  --linea: #e4e4ec;
+  --linea-forte: #cfcfdb;
+
+  --accento: #3b357e;
+  --accento-scuro: #2c2762;
+  --accento-velo: #eeedf7;
+
+  --sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --larghezza: 1120px;
+  --gutter: 24px;
+
+  /* Una curva sola per tutto: movimenti coerenti fra loro. */
+  --curva: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--bg);
+  color: var(--inchiostro);
+  font-family: var(--sans);
+  font-size: 1rem;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img {
+  max-width: 100%;
+  display: block;
+}
+
+::selection {
+  background: var(--accento);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accento);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* ── Impalcatura ─────────────────────────────────────────────────────── */
+
+.contenitore {
+  max-width: var(--larghezza);
+  margin: 0 auto;
+  padding: 0 var(--gutter);
+}
+
+.sezione {
+  padding: 104px 0;
+  border-top: 1px solid var(--linea);
+}
+.sezione:first-of-type {
+  border-top: none;
+}
+.sezione--alt {
+  background: var(--bg-alt);
+}
+
+/* ── Tipografia ──────────────────────────────────────────────────────── */
+
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.titolo-grande {
+  font-size: clamp(2.1rem, 5.2vw, 3.3rem);
+  letter-spacing: -0.032em;
+  line-height: 1.06;
+}
+
+.titolo-sezione {
+  font-size: clamp(1.55rem, 3.2vw, 2.15rem);
+  letter-spacing: -0.026em;
+  margin-bottom: 14px;
+}
+
+/* L'etichetta monospaziata che apre ogni sezione. Fa anche da numerazione
+   quando la sezione e' una sequenza vera (il metodo di lavoro), e in quel
+   caso il numero significa qualcosa. */
+.etichetta {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accento);
+  display: block;
+  margin-bottom: 18px;
+}
+
+.intro-sezione {
+  max-width: 54ch;
+  margin-bottom: 56px;
+}
+.intro-sezione p {
+  color: var(--tenue);
+  font-size: 1.05rem;
+}
+
+.testo-tenue {
+  color: var(--tenue);
+}
+
+/* ── Barra di avanzamento della lettura ──────────────────────────────── */
+
+.avanzamento {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--accento);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  z-index: 100;
+  will-change: transform;
+}
+
+/* ── Intestazione ────────────────────────────────────────────────────── */
+
+.intestazione {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  background: rgba(252, 252, 253, 0.93);
+  -webkit-backdrop-filter: saturate(180%) blur(14px);
+  backdrop-filter: saturate(180%) blur(14px);
+  /* Il bordo compare scorrendo: da fermi, in cima, non serve una riga che
+     separi l'intestazione da niente. */
+  border-bottom: 1px solid transparent;
+  transition: border-color 0.3s var(--curva), background 0.3s var(--curva);
+}
+.intestazione.staccata {
+  border-bottom-color: var(--linea);
+}
+
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  height: 68px;
+}
+
+.marchio {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.marchio img {
+  /* Il marchio ha la stella che sborda sopra e sotto la parola: va
+     dimensionato sull'altezza totale, non su quella delle lettere. */
+  height: 34px;
+  width: auto;
+}
+
+.menu {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  list-style: none;
+  margin-left: auto;
+}
+.menu a {
+  font-size: 0.9rem;
+  color: var(--inchiostro-tenue);
+  transition: color 0.2s;
+  position: relative;
+}
+.menu a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -5px;
+  height: 1px;
+  background: var(--accento);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.28s var(--curva);
+}
+.menu a:hover {
+  color: var(--inchiostro);
+}
+.menu a:hover::after {
+  transform: scaleX(1);
+}
+
+.azioni-barra {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+/* ── Pulsanti ────────────────────────────────────────────────────────── */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1;
+  padding: 12px 20px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s, border-color 0.2s, color 0.2s, transform 0.12s var(--curva);
+}
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn--pieno {
+  background: var(--accento);
+  color: #fff;
+}
+.btn--pieno:hover {
+  background: var(--accento-scuro);
+}
+
+.btn--linea {
+  border-color: var(--linea-forte);
+  color: var(--inchiostro);
+  background: transparent;
+}
+.btn--linea:hover {
+  border-color: var(--inchiostro);
+}
+
+.btn--testo {
+  padding: 12px 10px;
+  color: var(--inchiostro-tenue);
+}
+.btn--testo:hover {
+  color: var(--accento);
+}
+
+.btn--piccolo {
+  font-size: 0.84rem;
+  padding: 9px 15px;
+}
+
+/* Il collegamento con la freccia che avanza al passaggio del mouse. */
+.freccia {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--accento);
+}
+.freccia svg {
+  transition: transform 0.25s var(--curva);
+}
+.freccia:hover svg {
+  transform: translateX(4px);
+}
+
+/* ── Apertura ────────────────────────────────────────────────────────── */
+
+.apertura {
+  padding: 116px 0 96px;
+  border-top: none;
+}
+
+.apertura-griglia {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 72px;
+  align-items: start;
+}
+
+.apertura h1 {
+  margin-bottom: 26px;
+}
+.apertura .sottotitolo {
+  font-size: 1.12rem;
+  color: var(--tenue);
+  max-width: 48ch;
+  margin-bottom: 36px;
+}
+
+.apertura-azioni {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 44px;
+}
+
+/* Le tre righe di dati sotto l'apertura: fatti verificabili, non slogan. */
+.fatti {
+  display: grid;
+  gap: 2px;
+  border: 1px solid var(--linea);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--linea);
+}
+.fatto {
+  background: var(--bg);
+  padding: 18px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+.fatto dt {
+  font-size: 0.9rem;
+  color: var(--tenue);
+}
+.fatto dd {
+  font-family: var(--mono);
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--inchiostro);
+  text-align: right;
+}
+
+/* Finestra di browser finta: mostra il mestiere invece di raccontarlo. */
+.finestra {
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--superficie);
+  box-shadow: 0 1px 2px rgba(22, 22, 29, 0.04), 0 12px 32px -12px rgba(22, 22, 29, 0.12);
+}
+.finestra-barra {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--linea);
+  background: var(--bg-alt);
+}
+.finestra-barra span {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--linea-forte);
+}
+.finestra-url {
+  margin-left: 10px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  color: var(--tenue);
+}
+.finestra-corpo {
+  padding: 22px;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  line-height: 1.85;
+  color: var(--inchiostro-tenue);
+  overflow-x: auto;
+}
+.finestra-corpo .c-tag {
+  color: var(--accento);
+}
+.finestra-corpo .c-attr {
+  color: #7a6a2f;
+}
+.finestra-corpo .c-txt {
+  color: var(--tenue);
+}
+
+/* ── Griglia di schede ───────────────────────────────────────────────── */
+
+.griglia {
+  display: grid;
+  gap: 1px;
+  background: var(--linea);
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.griglia--3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.griglia--2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.scheda {
+  background: var(--bg);
+  padding: 34px 30px;
+  transition: background 0.25s;
+}
+.scheda:hover {
+  background: var(--superficie);
+}
+.scheda h3 {
+  font-size: 1.08rem;
+  margin-bottom: 10px;
+}
+.scheda p {
+  color: var(--tenue);
+  font-size: 0.95rem;
+}
+.scheda .numero {
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  color: var(--accento);
+  display: block;
+  margin-bottom: 16px;
+}
+.scheda ul {
+  list-style: none;
+  margin-top: 16px;
+}
+.scheda li {
+  font-size: 0.9rem;
+  color: var(--tenue);
+  padding-left: 18px;
+  position: relative;
+  margin-bottom: 6px;
+}
+.scheda li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 10px;
+  width: 6px;
+  height: 1px;
+  background: var(--linea-forte);
+}
+
+/* ── Metodo di lavoro: colonna fissa + passi ─────────────────────────── */
+
+.metodo {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 72px;
+  align-items: start;
+}
+
+.metodo-fisso {
+  position: sticky;
+  top: 132px;
+}
+
+.passo {
+  display: grid;
+  grid-template-columns: 54px 1fr;
+  gap: 20px;
+  padding: 30px 0;
+  border-top: 1px solid var(--linea);
+}
+.passo:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+.passo-numero {
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  color: var(--linea-forte);
+  padding-top: 3px;
+  transition: color 0.35s var(--curva);
+}
+/* Il passo che si sta leggendo si accende: la sequenza diventa leggibile
+   mentre si scorre, invece di essere un elenco piatto. */
+.passo.attivo .passo-numero {
+  color: var(--accento);
+}
+.passo h3 {
+  font-size: 1.05rem;
+  margin-bottom: 8px;
+}
+.passo p {
+  color: var(--tenue);
+  font-size: 0.95rem;
+}
+
+/* ── Prezzi ──────────────────────────────────────────────────────────── */
+
+.prezzi {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.piano {
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  padding: 32px 28px;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  transition: border-color 0.25s, transform 0.3s var(--curva);
+}
+.piano:hover {
+  border-color: var(--linea-forte);
+}
+.piano--scelto {
+  border-color: var(--accento);
+  background: var(--superficie);
+}
+.piano-nome {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accento);
+  margin-bottom: 18px;
+}
+.piano-prezzo {
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  margin-bottom: 6px;
+}
+.piano-prezzo small {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--tenue);
+  letter-spacing: 0;
+}
+.piano-nota {
+  font-size: 0.88rem;
+  color: var(--tenue);
+  margin-bottom: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--linea);
+}
+.piano ul {
+  list-style: none;
+  margin-bottom: 28px;
+  flex: 1;
+}
+.piano li {
+  font-size: 0.92rem;
+  padding-left: 22px;
+  position: relative;
+  margin-bottom: 10px;
+  color: var(--inchiostro-tenue);
+}
+.piano li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 8px;
+  width: 9px;
+  height: 5px;
+  border-left: 1.5px solid var(--accento);
+  border-bottom: 1.5px solid var(--accento);
+  transform: rotate(-45deg);
+}
+.piano .btn {
+  width: 100%;
+}
+
+.nota-prezzi {
+  margin-top: 28px;
+  font-size: 0.88rem;
+  color: var(--tenue);
+  max-width: 62ch;
+}
+
+/* ── Vetrina clienti ─────────────────────────────────────────────────── */
+
+.vetrina {
+  position: relative;
+}
+.vetrina-pista {
+  display: flex;
+  gap: 20px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding-bottom: 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--linea-forte) transparent;
+}
+.vetrina-pista::-webkit-scrollbar {
+  height: 6px;
+}
+.vetrina-pista::-webkit-scrollbar-thumb {
+  background: var(--linea-forte);
+  border-radius: 99px;
+}
+
+.cliente {
+  flex: 0 0 calc((100% - 40px) / 3);
+  scroll-snap-align: start;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  padding: 26px 24px;
+  background: var(--bg);
+  transition: border-color 0.25s, background 0.25s;
+}
+.cliente:hover {
+  border-color: var(--linea-forte);
+  background: var(--superficie);
+}
+.cliente-logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--linea);
+  margin-bottom: 16px;
+  background: var(--bg-alt);
+}
+.cliente-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.cliente h3 {
+  font-size: 1rem;
+  margin-bottom: 7px;
+}
+.cliente p {
+  font-size: 0.9rem;
+  color: var(--tenue);
+  margin-bottom: 16px;
+}
+.cliente-link {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.cliente-link a {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  padding: 5px 10px;
+  border: 1px solid var(--linea);
+  border-radius: 5px;
+  color: var(--tenue);
+  transition: border-color 0.2s, color 0.2s;
+}
+.cliente-link a:hover {
+  border-color: var(--accento);
+  color: var(--accento);
+}
+
+.vetrina-nav {
+  display: flex;
+  gap: 8px;
+  margin-top: 24px;
+}
+.vetrina-nav button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--linea);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--inchiostro-tenue);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.2s, color 0.2s, opacity 0.2s;
+}
+.vetrina-nav button:hover:not(:disabled) {
+  border-color: var(--inchiostro);
+}
+.vetrina-nav button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* ── Domande ─────────────────────────────────────────────────────────── */
+
+.domanda {
+  border-top: 1px solid var(--linea);
+}
+.domanda:last-child {
+  border-bottom: 1px solid var(--linea);
+}
+.domanda summary {
+  padding: 22px 0;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+.domanda summary::-webkit-details-marker {
+  display: none;
+}
+.domanda summary::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-right: 1.5px solid var(--tenue);
+  border-bottom: 1.5px solid var(--tenue);
+  transform: rotate(45deg);
+  transition: transform 0.3s var(--curva);
+  flex-shrink: 0;
+  margin-top: -4px;
+}
+.domanda[open] summary::after {
+  transform: rotate(-135deg);
+  margin-top: 4px;
+}
+.domanda p {
+  padding-bottom: 24px;
+  color: var(--tenue);
+  max-width: 68ch;
+}
+
+/* ── Contatti ────────────────────────────────────────────────────────── */
+
+.contatti-griglia {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 72px;
+  align-items: start;
+}
+
+.campo {
+  margin-bottom: 18px;
+}
+.campo label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  margin-bottom: 7px;
+}
+.campo input,
+.campo select,
+.campo textarea {
+  width: 100%;
+  font-family: var(--sans);
+  font-size: 0.95rem;
+  color: var(--inchiostro);
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: 7px;
+  padding: 11px 13px;
+  transition: border-color 0.2s;
+}
+.campo textarea {
+  min-height: 130px;
+  resize: vertical;
+  line-height: 1.6;
+}
+.campo input:focus,
+.campo select:focus,
+.campo textarea:focus {
+  outline: none;
+  border-color: var(--accento);
+}
+.riga-campi {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 18px;
+}
+
+.esito {
+  display: none;
+  border: 1px solid var(--accento);
+  background: var(--accento-velo);
+  border-radius: 7px;
+  padding: 14px 16px;
+  font-size: 0.92rem;
+  margin-top: 16px;
+}
+
+.recapito {
+  border-top: 1px solid var(--linea);
+  padding: 16px 0;
+}
+.recapito:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+.recapito dt {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tenue);
+  margin-bottom: 5px;
+}
+.recapito dd {
+  font-size: 0.97rem;
+}
+.recapito a:hover {
+  color: var(--accento);
+}
+
+/* ── Partner ─────────────────────────────────────────────────────────── */
+
+.partner-riquadro {
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+  padding: 36px 32px;
+  background: var(--bg);
+  max-width: 520px;
+}
+
+/* ── Piede ───────────────────────────────────────────────────────────── */
+
+.piede {
+  border-top: 1px solid var(--linea);
+  padding: 56px 0 40px;
+  background: var(--bg-alt);
+}
+.piede-griglia {
+  display: flex;
+  justify-content: space-between;
+  gap: 40px;
+  flex-wrap: wrap;
+  margin-bottom: 40px;
+}
+.piede-marchio img {
+  height: 32px;
+  margin-bottom: 14px;
+}
+.piede-marchio p {
+  font-size: 0.9rem;
+  color: var(--tenue);
+  max-width: 34ch;
+}
+.piede-colonne {
+  display: flex;
+  gap: 56px;
+  flex-wrap: wrap;
+}
+.piede-colonna h4 {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--tenue);
+  margin-bottom: 14px;
+  font-weight: 500;
+}
+.piede-colonna a {
+  display: block;
+  font-size: 0.92rem;
+  color: var(--inchiostro-tenue);
+  margin-bottom: 9px;
+  transition: color 0.2s;
+}
+.piede-colonna a:hover {
+  color: var(--accento);
+}
+.piede-sotto {
+  border-top: 1px solid var(--linea);
+  padding-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+  color: var(--tenue);
+}
+
+/* ── Banner promo e cookie (pilotati dagli script esistenti) ─────────── */
+
+.barra-promo {
+  display: none;
+  background: var(--accento);
+  color: #fff;
+  text-align: center;
+  padding: 9px 16px;
+  font-size: 0.88rem;
+}
+.barra-promo a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.cookie {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 90;
+  background: var(--superficie);
+  border-top: 1px solid var(--linea);
+  padding: 18px var(--gutter);
+  transform: translateY(100%);
+  transition: transform 0.45s var(--curva);
+  box-shadow: 0 -8px 28px -16px rgba(22, 22, 29, 0.18);
+}
+.cookie-interno {
+  max-width: var(--larghezza);
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.cookie p {
+  font-size: 0.88rem;
+  color: var(--tenue);
+  flex: 1;
+  min-width: 260px;
+}
+.cookie a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ── Comparsa allo scorrimento ───────────────────────────────────────── */
+
+.comparsa {
+  opacity: 0;
+  transform: translateY(12px);
+  transition: opacity 0.65s var(--curva), transform 0.65s var(--curva);
+  transition-delay: var(--ritardo, 0s);
+}
+.comparsa.vista {
+  opacity: 1;
+  transform: none;
+}
+
+/* ── Schermi medi ────────────────────────────────────────────────────── */
+
+@media (max-width: 960px) {
+  .apertura-griglia,
+  .metodo,
+  .contatti-griglia {
+    grid-template-columns: 1fr;
+    gap: 48px;
+  }
+  .metodo-fisso {
+    position: static;
+  }
+  .griglia--3,
+  .prezzi {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .cliente {
+    flex-basis: calc((100% - 20px) / 2);
+  }
+  .sezione {
+    padding: 80px 0;
+  }
+  .apertura {
+    padding: 72px 0;
+  }
+}
+
+/* ── Telefono ────────────────────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  :root {
+    --gutter: 18px;
+  }
+  .sezione {
+    padding: 64px 0;
+  }
+  .apertura {
+    padding: 52px 0 60px;
+  }
+
+  /* Il menu orizzontale non ci sta: resta il marchio, l'accesso e il tasto
+     che conta. "Registrati" sparisce perche' chi deve registrarsi passa
+     comunque dalla schermata di accesso. */
+  .menu {
+    display: none;
+  }
+  #nav-register {
+    display: none;
+  }
+  .azioni-barra {
+    gap: 4px;
+  }
+  .btn--piccolo {
+    font-size: 0.8rem;
+    padding: 8px 12px;
+  }
+  .marchio img {
+    height: 28px;
+  }
+  .barra {
+    height: 60px;
+    gap: 14px;
+  }
+  .azioni-barra {
+    margin-left: auto;
+  }
+
+  .griglia--3,
+  .griglia--2,
+  .prezzi {
+    grid-template-columns: 1fr;
+  }
+  .cliente {
+    flex-basis: 86%;
+  }
+  .riga-campi {
+    grid-template-columns: 1fr;
+  }
+  .intro-sezione {
+    margin-bottom: 36px;
+  }
+  .scheda {
+    padding: 28px 22px;
+  }
+  .piano {
+    padding: 28px 24px;
+  }
+  .passo {
+    grid-template-columns: 38px 1fr;
+    gap: 14px;
+  }
+  .apertura-azioni .btn {
+    flex: 1;
+  }
+  /* Sotto i 16px iOS ingrandisce da solo il campo a fuoco */
+  .campo input,
+  .campo select,
+  .campo textarea {
+    font-size: 16px;
+  }
+  .piede-colonne {
+    gap: 36px;
+  }
+  /* Affiancati vanno a capo tutti e due e si legge male: incolonnati. */
+  .fatto {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .fatto dd {
+    text-align: left;
+  }
+}
+
+/* ── Chi ha chiesto meno movimento ───────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .comparsa {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .avanzamento {
+    display: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
