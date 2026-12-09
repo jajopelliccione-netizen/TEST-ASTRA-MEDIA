@@ -66,7 +66,11 @@
   const sezioneOriz = document.querySelector('.orizzontale');
   const pista = document.getElementById('pista');
   const riempimentoPista = document.getElementById('pista-riempimento');
-  const agganciabile = () => !calmo.matches && window.innerWidth > 640;
+  // Dipende solo dalla larghezza. Le schede si muovono soltanto mentre si
+  // scorre — se la mano si ferma, si fermano — quindi non e' il genere di
+  // movimento che "riduci animazioni" deve spegnere. Il CSS lo da' gia' per
+  // assunto: tenerlo spento qui lasciava la sezione agganciata e immobile.
+  const agganciabile = () => window.innerWidth > 640;
 
   function misuraPista() {
     if (!sezioneOriz || !pista) return 0;
@@ -98,7 +102,7 @@
   const riempimentoMetodo = document.getElementById('metodo-riempimento');
 
   function riempiMetodo() {
-    if (!passiBlocco || !riempimentoMetodo || calmo.matches) return;
+    if (!passiBlocco || !riempimentoMetodo) return;
     const r = passiBlocco.getBoundingClientRect();
     const meta = window.innerHeight * 0.52;
     const quota = Math.min(1, Math.max(0, (meta - r.top) / r.height));
@@ -137,7 +141,7 @@
     riempiMetodo();
     muoviParallasse();
 
-    if (avanzamento && !calmo.matches) {
+    if (avanzamento) {
       const percorribile = document.documentElement.scrollHeight - window.innerHeight;
       const quota = percorribile > 0 ? window.scrollY / percorribile : 0;
       avanzamento.style.transform = `scaleX(${Math.min(1, Math.max(0, quota))})`;
@@ -161,7 +165,7 @@
      Il numero del passo attivo si accende. Serve a rendere leggibile una
      sequenza mentre la si scorre, invece di lasciarla un elenco piatto. */
   const passi = document.querySelectorAll('.passo');
-  if (passi.length && !calmo.matches && 'IntersectionObserver' in window) {
+  if (passi.length && 'IntersectionObserver' in window) {
     const lettore = new IntersectionObserver(
       (voci) => {
         voci.forEach((voce) => {

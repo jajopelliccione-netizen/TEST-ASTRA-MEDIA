@@ -1111,7 +1111,8 @@ h4 {
   .comparsa.vista {
     transform: none;
   }
-  /* Niente che si anima per conto suo */
+  /* Niente che si anima per conto suo. La barra di avanzamento resta: non
+     e' un'animazione, e' una misura di quanto manca. */
   .finestra-corpo code.batte::after {
     display: none;
   }
