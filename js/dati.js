@@ -13,14 +13,23 @@ window.addEventListener('load', async () => {
     const escV = (s) => String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-    // I pulsanti Instagram non vanno mostrati sulle card dei clienti: il sito
-    // parla solo di siti web. Si riconoscono dal dominio, non dall'etichetta,
-    // cosi' restano nascosti comunque sia stato scritto il nome del link.
-    const instagram = (l) => {
+    // Sulle card dei clienti resta solo il link al sito: il sito pubblico
+    // parla di creazione siti web, i profili social non c'entrano. I social
+    // si riconoscono dal dominio e non dall'etichetta, cosi' restano
+    // nascosti comunque sia stato scritto il nome del link, e un indirizzo
+    // che ha 'ig' o 'fbclid' solo nei parametri di tracciamento non viene
+    // scambiato per un social.
+    const SOCIAL = ['instagram.com', 'tiktok.com', 'facebook.com', 'fb.com',
+      'threads.net', 'threads.com', 'x.com', 'twitter.com', 'youtube.com',
+      'youtu.be', 'linkedin.com', 'pinterest.com', 'pinterest.it',
+      'snapchat.com', 'wa.me', 'whatsapp.com', 't.me', 'telegram.me'];
+    const social = (l) => {
       try {
-        const host = new URL(l.url, 'https://x').hostname.toLowerCase();
-        return host === 'instagram.com' || host.endsWith('.instagram.com');
-      } catch { return /instagram/i.test(l.url) || /instagram/i.test(l.label || ''); }
+        const host = new URL(l.url, 'https://x').hostname.toLowerCase().replace(/^www\./, '');
+        return SOCIAL.some(d => host === d || host.endsWith('.' + d));
+      } catch {
+        return SOCIAL.some(d => (l.url || '').toLowerCase().includes(d));
+      }
     };
     try {
       const snap = await getDocs(collection(db, 'showcase'));
@@ -31,7 +40,7 @@ window.addEventListener('load', async () => {
 
       const wrap = document.getElementById('clienti-scroll');
       wrap.innerHTML = items.map(v => {
-        const links = (v.links || []).filter(l => l && l.url && !instagram(l)).slice(0, 4);
+        const links = (v.links || []).filter(l => l && l.url && !social(l)).slice(0, 4);
         return `<article class="cliente">
             <div class="cliente-logo">${v.logo ? `<img src="${escV(v.logo)}" alt="${escV(v.nome)}" loading="lazy">` : ''}</div>
             <h3>${escV(v.nome || '')}</h3>
