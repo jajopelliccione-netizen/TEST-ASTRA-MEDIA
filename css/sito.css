@@ -1765,3 +1765,322 @@ h4 {
     margin-bottom: 0;
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   UN GIRO IN PIU' SULLA GRAFICA
+   Stessa grammatica di prima — un accento, bordi sottili, niente luci al
+   neon — ma con piu' profondita' e qualche dettaglio che si accende. Le
+   regole stanno qui in fondo apposta: sopra c'e' la struttura, qui la
+   finitura, e si possono leggere (o togliere) separatamente.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* Secondo tono dell'accento, piu' chiaro: serve solo a dare direzione ai
+     gradienti. Da solo non compare mai. */
+  --accento-chiaro: #6b63d6;
+  --ombra-media: 0 2px 5px rgba(22, 22, 29, 0.05), 0 16px 34px -16px rgba(30, 26, 80, 0.22);
+  --ombra-alta: 0 4px 10px rgba(22, 22, 29, 0.06), 0 34px 70px -30px rgba(30, 26, 80, 0.34);
+}
+
+/* ── Separatori: una riga che nasce e muore nel bianco ───────────────── */
+
+.sezione {
+  border-top: none;
+  position: relative;
+}
+.sezione::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--linea) 12%,
+    var(--linea-forte) 50%, var(--linea) 88%, transparent);
+}
+.sezione:first-of-type::before {
+  display: none;
+}
+
+/* ── L'etichetta di sezione prende un trattino d'accento ─────────────── */
+
+.etichetta {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
+}
+.etichetta::before {
+  content: '';
+  width: 22px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--accento), var(--accento-chiaro));
+}
+
+/* ── Numeri fantasma: sfumano invece di essere grigi e basta ─────────── */
+
+/* Resta una filigrana, non un titolo: sale piu' in alto e torna leggero,
+   cosi' il gradiente si vede ma non va a litigare con l'etichetta e col
+   titolo della sezione. */
+.numero-fantasma {
+  top: -82px;
+  font-size: 6.6rem;
+  background: linear-gradient(165deg, var(--accento) 10%, var(--accento-chiaro) 55%, transparent 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0.085;
+}
+@media (max-width: 640px) {
+  .numero-fantasma {
+    top: -58px;
+    font-size: 4.8rem;
+  }
+}
+
+/* ── Pulsante pieno: un po' di volume e un'ombra del suo colore ──────── */
+
+.btn--pieno {
+  background-image: linear-gradient(180deg, #4b4494, var(--accento) 70%);
+  box-shadow: 0 1px 2px rgba(22, 22, 29, 0.14), 0 10px 22px -12px rgba(59, 53, 126, 0.6);
+  transition: background 0.2s, box-shadow 0.25s var(--curva),
+    transform 0.16s var(--curva), color 0.2s;
+}
+.btn--pieno:hover {
+  background-image: linear-gradient(180deg, var(--accento), var(--accento-scuro) 80%);
+  box-shadow: 0 2px 4px rgba(22, 22, 29, 0.16), 0 16px 30px -12px rgba(59, 53, 126, 0.68);
+  transform: translateY(-1px);
+}
+.btn--pieno:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 2px rgba(22, 22, 29, 0.16);
+}
+.btn--linea {
+  background: var(--superficie);
+  box-shadow: 0 1px 2px rgba(22, 22, 29, 0.04);
+  transition: border-color 0.2s, box-shadow 0.25s var(--curva), transform 0.16s var(--curva);
+}
+.btn--linea:hover {
+  border-color: var(--accento);
+  color: var(--accento);
+  box-shadow: 0 2px 4px rgba(22, 22, 29, 0.05), 0 12px 24px -14px rgba(30, 26, 80, 0.3);
+  transform: translateY(-1px);
+}
+
+/* ── Apertura: un alone dietro la finestra del codice ────────────────── */
+
+.apertura .parallasse {
+  position: relative;
+}
+/* L'alone sta dietro (z-index negativo) ed e' largo piu' della finestra:
+   si vede come luce d'ambiente, non come un bordo colorato. */
+.apertura .parallasse::before {
+  content: '';
+  position: absolute;
+  inset: -16% -12%;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 60% 55% at 62% 38%, rgba(107, 99, 214, 0.2), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 30% 78%, rgba(59, 53, 126, 0.12), transparent 72%);
+  filter: blur(6px);
+  pointer-events: none;
+}
+.apertura .finestra {
+  box-shadow: var(--ombra-alta);
+}
+/* I tre pallini della barra: uno solo in accento, come la spia accesa di
+   una finestra attiva. */
+.finestra-barra span:first-child {
+  background: var(--accento);
+  opacity: 0.55;
+}
+
+/* ── Schede della griglia: l'angolo si accende al passaggio ──────────── */
+
+.scheda {
+  position: relative;
+  transition: background 0.25s var(--curva), box-shadow 0.3s var(--curva);
+}
+.scheda::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--accento), var(--accento-chiaro));
+  transition: width 0.45s var(--curva);
+}
+.scheda:hover::before {
+  width: 64px;
+}
+.scheda:hover {
+  box-shadow: 0 2px 4px rgba(22, 22, 29, 0.04), 0 20px 40px -24px rgba(30, 26, 80, 0.26);
+}
+
+/* ── Carte: tacca d'accento sfumata e ombra piu' decisa ──────────────── */
+
+.carta::after {
+  background: linear-gradient(90deg, var(--accento), var(--accento-chiaro));
+}
+.carta:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--ombra-media);
+}
+.carta-icona {
+  background: linear-gradient(160deg, var(--accento-velo), #fbfbfe);
+  box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(30, 26, 80, 0.06);
+  transition: transform 0.3s var(--curva), box-shadow 0.3s var(--curva),
+    border-color 0.3s;
+}
+.carta:hover .carta-icona {
+  transform: translateY(-2px);
+  border-color: var(--accento);
+  box-shadow: inset 0 1px 0 #fff, 0 6px 14px -6px rgba(59, 53, 126, 0.4);
+}
+
+/* ── Pacchetti ───────────────────────────────────────────────────────── */
+
+.piano {
+  position: relative;
+  transition: border-color 0.25s, transform 0.3s var(--curva), box-shadow 0.3s var(--curva);
+}
+.piano:not(.piano--scelto):hover {
+  transform: translateY(-4px);
+  border-color: var(--linea-forte);
+  box-shadow: var(--ombra-media);
+}
+/* Il pacchetto consigliato: una sottile luce d'accento dentro il nero, cosi'
+   il blocco scuro non si legge come un rettangolo piatto. */
+.piano--scelto {
+  overflow: hidden;
+  box-shadow: var(--ombra-alta);
+}
+.piano--scelto::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 85% 45% at 50% 0%, rgba(139, 130, 232, 0.22), transparent 72%),
+    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.1) 1px, transparent 0) 0 0 / 22px 22px;
+  pointer-events: none;
+}
+.piano--scelto > * {
+  position: relative;
+}
+.piano--scelto:hover {
+  transform: translateY(-18px);
+}
+
+/* ── Vetrina clienti ─────────────────────────────────────────────────── */
+
+.cliente {
+  transition: border-color 0.25s, transform 0.3s var(--curva), box-shadow 0.3s var(--curva);
+}
+.cliente:hover {
+  transform: translateY(-4px);
+  border-color: var(--linea-forte);
+  box-shadow: var(--ombra-media);
+}
+.cliente-logo {
+  background: linear-gradient(160deg, #fff, var(--bg-alt));
+  box-shadow: 0 1px 2px rgba(30, 26, 80, 0.06);
+  transition: border-color 0.3s, box-shadow 0.3s var(--curva);
+}
+.cliente:hover .cliente-logo {
+  border-color: var(--accento);
+  box-shadow: 0 4px 12px -5px rgba(59, 53, 126, 0.4);
+}
+.cliente-link a:hover {
+  background: var(--accento-velo);
+}
+.vetrina-nav button {
+  transition: border-color 0.2s, color 0.2s, background 0.2s,
+    box-shadow 0.25s var(--curva), transform 0.16s var(--curva);
+}
+.vetrina-nav button:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -8px rgba(30, 26, 80, 0.4);
+}
+
+/* ── Fatti dell'apertura: il numero prende il secondo tono ───────────── */
+
+.fatti {
+  box-shadow: var(--ombra-media);
+}
+.fatto {
+  transition: background 0.25s;
+}
+.fatto:hover {
+  background: linear-gradient(90deg, var(--accento-velo), var(--superficie) 60%);
+}
+
+/* ── Fascia scura: una luce d'accento dietro il titolo ───────────────── */
+
+.fascia::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 55% 70% at 18% 50%, rgba(139, 130, 232, 0.18), transparent 70%);
+  pointer-events: none;
+}
+
+/* ── Domande: il bordo della riga aperta si tinge ────────────────────── */
+
+.domanda {
+  transition: border-color 0.25s;
+}
+.domanda[open] {
+  border-color: var(--linea-forte);
+}
+.domanda summary::after {
+  transition: transform 0.3s var(--curva), color 0.2s;
+}
+.domanda[open] summary {
+  color: var(--accento);
+}
+
+/* ── Piede: la stessa trama a puntini delle zone scure ───────────────── */
+
+.piede {
+  position: relative;
+  overflow: hidden;
+}
+.piede::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.1) 1px, transparent 0);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 70% 80% at 25% 0%, #000 10%, transparent 70%);
+  mask-image: radial-gradient(ellipse 70% 80% at 25% 0%, #000 10%, transparent 70%);
+  pointer-events: none;
+}
+.piede > * {
+  position: relative;
+}
+
+/* ── Barra di avanzamento e intestazione ─────────────────────────────── */
+
+.avanzamento {
+  background: linear-gradient(90deg, var(--accento), var(--accento-chiaro));
+}
+.intestazione.staccata {
+  box-shadow: 0 1px 0 var(--linea), 0 10px 24px -20px rgba(30, 26, 80, 0.5);
+}
+
+/* Chi ha chiesto meno animazioni tiene colori e profondita', perde solo i
+   movimenti: l'ombra non si muove, la scheda non si solleva. */
+@media (prefers-reduced-motion: reduce) {
+  .carta:hover,
+  .piano:not(.piano--scelto):hover,
+  .cliente:hover,
+  .btn--pieno:hover,
+  .btn--linea:hover,
+  .vetrina-nav button:hover:not(:disabled) {
+    transform: none;
+  }
+  .piano--scelto:hover {
+    transform: translateY(-14px);
+  }
+}
