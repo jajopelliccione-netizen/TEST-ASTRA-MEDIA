@@ -2173,6 +2173,26 @@ h4 {
   border-radius: 9px;
   border-color: rgba(255, 255, 255, 0.07);
   box-shadow: none;
+  /* Uno schermo di portatile e' largo, non alto: il riquadro tiene le
+     proporzioni e il codice si adatta a quelle, non il contrario. */
+  aspect-ratio: 16 / 10;
+  display: flex;
+  flex-direction: column;
+}
+.portatile .finestra-corpo {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 15px 17px;
+  font-size: 0.71rem;
+  line-height: 1.72;
+}
+@media (max-width: 960px) {
+  .portatile .finestra-corpo {
+    padding: 12px 13px;
+    font-size: 0.64rem;
+    line-height: 1.66;
+  }
 }
 
 /* La scocca: ribaltata in avanti sulla cerniera. La prospettiva la
