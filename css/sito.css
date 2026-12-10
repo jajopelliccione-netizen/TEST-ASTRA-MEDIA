@@ -2084,3 +2084,213 @@ h4 {
     transform: translateY(-14px);
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   SECONDO GIRO: FAR VEDERE IL LAVORO
+   La differenza piu' grande non e' un'ombra in piu': e' che un sito di chi
+   fa siti deve mostrarne. Qui entrano le foto dei lavori, il telefono
+   nell'apertura, e una scala tipografica con piu' contrasto.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+/* ── Tipografia: piu' salto fra titolo e testo ───────────────────────── */
+
+.titolo-grande {
+  font-size: clamp(2.45rem, 6.1vw, 4.1rem);
+  letter-spacing: -0.038em;
+  line-height: 1.015;
+}
+.titolo-sezione {
+  font-size: clamp(1.8rem, 3.9vw, 2.75rem);
+  letter-spacing: -0.03em;
+  margin-bottom: 16px;
+}
+.apertura .sottotitolo {
+  font-size: 1.18rem;
+  line-height: 1.6;
+  /* Si ferma prima del telefono: due elementi che si sfiorano si leggono
+     come un incidente, non come una sovrapposizione voluta. */
+  max-width: 41ch;
+}
+.intro-sezione p {
+  font-size: 1.1rem;
+  line-height: 1.6;
+}
+/* Le cifre in colonna devono incolonnarsi davvero. */
+.fatto dd,
+.piano-prezzo,
+.passo-numero,
+.conta {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Apertura: il telefono davanti alla finestra del codice ──────────── */
+
+.apertura-griglia {
+  gap: 64px;
+  align-items: center;
+}
+.apertura .parallasse {
+  padding-bottom: 64px;
+}
+.telefonino {
+  position: absolute;
+  left: -142px;
+  bottom: 44px;
+  width: 156px;
+  border-radius: 24px;
+  padding: 7px;
+  background: linear-gradient(165deg, #2a2a35, var(--inchiostro));
+  box-shadow: 0 2px 6px rgba(22, 22, 29, 0.2), 0 26px 50px -22px rgba(22, 22, 29, 0.6);
+  /* Appena ruotato: due rettangoli perfettamente paralleli si leggono come
+     un errore di impaginazione, non come una composizione. */
+  transform: rotate(-4deg);
+  transition: transform 0.5s var(--curva);
+}
+.telefonino img {
+  display: block;
+  width: 100%;
+  /* L'attributo height nell'HTML riserva lo spazio prima del caricamento,
+     ma senza questo resterebbe anche dopo, alto 640px. */
+  height: auto;
+  border-radius: 18px;
+}
+.apertura .parallasse:hover .telefonino {
+  transform: rotate(-2deg) translateY(-6px);
+}
+
+@media (max-width: 1100px) {
+  .telefonino {
+    left: -96px;
+    bottom: 36px;
+    width: 134px;
+  }
+}
+@media (max-width: 960px) {
+  .telefonino {
+    left: auto;
+    right: 0;
+    bottom: -18px;
+    width: 128px;
+  }
+  .apertura .parallasse {
+    padding-bottom: 40px;
+  }
+}
+@media (max-width: 640px) {
+  .telefonino {
+    display: none;
+  }
+}
+
+/* ── Vetrina: le schede diventano fotografie ─────────────────────────── */
+
+.cliente {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.cliente-corpo {
+  padding: 22px 24px 26px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+/* Lo spazio della foto e' prenotato da subito: la scheda non salta mentre
+   l'immagine arriva, e la foto entra in dissolvenza quando c'e'. */
+.cliente-scatto {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--bg-alt), #ececf4);
+  border-bottom: 1px solid var(--linea);
+}
+.cliente-scatto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+  display: block;
+  opacity: 0;
+  transform: scale(1.015);
+  transition: opacity 0.5s var(--curva), transform 0.6s var(--curva);
+}
+.cliente-scatto.carico img {
+  opacity: 1;
+}
+.cliente:hover .cliente-scatto img {
+  transform: scale(1.055);
+}
+/* Il logo scavalca il bordo della foto: lega le due meta' della scheda. */
+.cliente-scatto + .cliente-corpo .cliente-logo {
+  margin: -36px 0 14px 24px;
+  width: 52px;
+  height: 52px;
+  border: 2px solid var(--superficie);
+  box-shadow: 0 6px 16px -8px rgba(22, 22, 29, 0.45);
+  position: relative;
+  z-index: 1;
+}
+.cliente h3 {
+  font-size: 1.08rem;
+}
+.cliente p {
+  flex: 1;
+}
+
+/* ── Metodo: il passo attivo si stacca davvero ───────────────────────── */
+
+.passo {
+  transition: opacity 0.4s var(--curva), transform 0.4s var(--curva);
+}
+.passo-numero {
+  transition: background 0.35s var(--curva), color 0.35s var(--curva),
+    border-color 0.35s, box-shadow 0.35s var(--curva);
+}
+.passo.attivo .passo-numero {
+  box-shadow: 0 8px 20px -8px rgba(59, 53, 126, 0.55);
+}
+
+/* ── Domande: la riga reagisce, non solo la freccia ──────────────────── */
+
+.domanda summary {
+  border-radius: 8px;
+  padding-left: 14px;
+  padding-right: 14px;
+  margin-left: -14px;
+  margin-right: -14px;
+  transition: background 0.25s, color 0.2s;
+}
+.domanda summary:hover {
+  background: var(--accento-velo);
+}
+
+/* ── Moduli: il campo attivo si vede da lontano ──────────────────────── */
+
+.campo input,
+.campo select,
+.campo textarea {
+  transition: border-color 0.2s, box-shadow 0.25s var(--curva), background 0.2s;
+}
+.campo input:focus,
+.campo select:focus,
+.campo textarea:focus {
+  box-shadow: 0 0 0 3px rgba(107, 99, 214, 0.18);
+}
+.campo input:hover:not(:focus),
+.campo select:hover:not(:focus),
+.campo textarea:hover:not(:focus) {
+  border-color: var(--linea-forte);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apertura .parallasse:hover .telefonino {
+    transform: rotate(-4deg);
+  }
+  .cliente:hover .cliente-scatto img {
+    transform: scale(1.015);
+  }
+  .cliente-scatto {
+    transition: none;
+  }
+}

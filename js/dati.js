@@ -38,18 +38,52 @@ window.addEventListener('load', async () => {
         .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
       if (!items.length) return;
 
+      // Il sito del cliente, fotografato: sta in img/vetrina con il nome del
+      // dominio. Non c'e' un elenco da tenere aggiornato — se il file c'e'
+      // la foto compare, se manca la scheda resta quella di prima.
+      const dominio = (links) => {
+        for (const l of links) {
+          try { return new URL(l.url, 'https://x').hostname.toLowerCase().replace(/^www\./, ''); }
+          catch { /* link scritto male: si passa al successivo */ }
+        }
+        return '';
+      };
+
       const wrap = document.getElementById('clienti-scroll');
       wrap.innerHTML = items.map(v => {
         const links = (v.links || []).filter(l => l && l.url && !social(l)).slice(0, 4);
+        const host = dominio(links);
         return `<article class="cliente">
-            <div class="cliente-logo">${v.logo ? `<img src="${escV(v.logo)}" alt="${escV(v.nome)}" loading="lazy">` : ''}</div>
-            <h3>${escV(v.nome || '')}</h3>
-            ${v.descrizione ? `<p>${escV(v.descrizione)}</p>` : ''}
-            ${links.length ? `<div class="cliente-link">${links.map(l =>
-              `<a href="${escV(l.url)}" target="_blank" rel="noopener noreferrer">${escV(l.label || 'Apri')}</a>`
-            ).join('')}</div>` : ''}
+            ${host ? `<div class="cliente-scatto" data-scatto="img/vetrina/${escV(host)}.webp"></div>` : ''}
+            <div class="cliente-corpo">
+              <div class="cliente-logo">${v.logo ? `<img src="${escV(v.logo)}" alt="${escV(v.nome)}" loading="lazy">` : ''}</div>
+              <h3>${escV(v.nome || '')}</h3>
+              ${v.descrizione ? `<p>${escV(v.descrizione)}</p>` : ''}
+              ${links.length ? `<div class="cliente-link">${links.map(l =>
+                `<a href="${escV(l.url)}" target="_blank" rel="noopener noreferrer">${escV(l.label || 'Apri')}</a>`
+              ).join('')}</div>` : ''}
+            </div>
           </article>`;
       }).join('');
+
+      // Le foto si caricano una per una e compaiono solo quando sono
+      // arrivate davvero: se il file non c'e' il riquadro sparisce e la
+      // scheda resta valida lo stesso.
+      wrap.querySelectorAll('.cliente-scatto').forEach(box => {
+        const src = box.getAttribute('data-scatto');
+        const nome = box.closest('.cliente')?.querySelector('h3')?.textContent || '';
+        const img = new Image();
+        img.decoding = 'async';
+        img.alt = nome ? 'Il sito di ' + nome : '';
+        // L'immagine va messa nella pagina PRIMA di darle l'indirizzo:
+        // un'immagine staccata dal documento con loading="lazy" non parte
+        // mai, e il riquadro resterebbe vuoto per sempre.
+        box.appendChild(img);
+        img.loading = 'lazy';
+        img.addEventListener('load', () => box.classList.add('carico'));
+        img.addEventListener('error', () => box.remove());
+        img.src = src;
+      });
 
       document.getElementById('clienti').style.display = '';
       // ── Vetrina: scorrimento con le frecce ──────────────────────
