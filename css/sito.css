@@ -2121,25 +2121,42 @@ h4 {
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Apertura: la finestra del codice sta dentro un portatile ────────── */
+/* ── Apertura: un portatile vero, in prospettiva ─────────────────────── */
 
 .apertura-griglia {
   gap: 64px;
   align-items: center;
 }
 
+/* La prospettiva allarga il bordo davanti della scocca oltre la colonna:
+   di suo non fa scorrere la pagina, ma meglio tagliarlo netto che
+   ritrovarsi una barra orizzontale su uno schermo stretto. */
+.apertura {
+  overflow-x: clip;
+}
+
+/* La prospettiva sta sul contenitore: schermo e scocca vivono nello stesso
+   spazio, quindi la tastiera fugge via davvero invece di essere un
+   rettangolo schiacciato a mano. */
 .portatile {
   position: relative;
+  perspective: 1500px;
+  perspective-origin: 50% 24%;
 }
-/* Lo schermo: cornice scura, angoli vivi in basso perche' li' c'e' la
-   cerniera, non il bordo dello schermo. */
+
+/* Schermo: appena inclinato all'indietro, come un portatile aperto a
+   circa 100 gradi. Angoli tondi, che e' il dettaglio da cui si capisce
+   subito se un portatile disegnato e' credibile o no. */
 .portatile-schermo {
-  background: linear-gradient(168deg, #30303c, #16161d 70%);
-  border-radius: 14px 14px 5px 5px;
-  padding: 22px 13px 14px;
-  box-shadow: var(--ombra-alta), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  position: relative;
+  transform: rotateX(-5deg);
+  transform-origin: 50% 100%;
+  background: linear-gradient(168deg, #34343f, #17171e 72%);
+  border-radius: 17px 17px 8px 8px;
+  padding: 21px 12px 15px;
+  box-shadow: var(--ombra-alta), inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.05);
 }
-/* La camerina sopra lo schermo */
 .portatile-schermo::before {
   content: '';
   position: absolute;
@@ -2149,55 +2166,82 @@ h4 {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #4a4a59;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+  background: #4c4c5b;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.55);
 }
 .portatile .finestra {
-  border-radius: 5px;
+  border-radius: 9px;
   border-color: rgba(255, 255, 255, 0.07);
   box-shadow: none;
 }
-/* La base sporge dai lati, come sporge su un portatile vero, e si assottiglia
-   verso il basso. L'incavo al centro e' quello per aprirlo. */
-.portatile-base {
+
+/* La scocca: ribaltata in avanti sulla cerniera. La prospettiva la
+   rimpicciolisce verso il fondo, ed e' questo a dare la terza dimensione. */
+.portatile-corpo {
   position: relative;
-  height: 13px;
-  margin: 0 -5.5%;
-  background: linear-gradient(180deg, #e2e2ea, #c2c2d0 55%, #9a9aad);
-  border-radius: 0 0 9px 9px;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7) inset,
-    0 14px 22px -14px rgba(22, 22, 29, 0.55);
+  height: 188px;
+  margin: 0 -1%;
+  transform: rotateX(75.5deg);
+  transform-origin: 50% 0;
+  background:
+    linear-gradient(180deg, #b9b9c8 0 3px, #e7e7ef 3px, #d3d3df 46%, #c0c0ce 100%);
+  border-radius: 2px 2px 13px 13px;
+  box-shadow: 0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 30px 44px -18px rgba(22, 22, 29, 0.45);
 }
-.portatile-base::before {
+/* L'incavo per aprirlo, sul bordo davanti */
+.portatile-corpo::after {
   content: '';
   position: absolute;
-  top: 0;
+  bottom: 0;
   left: 50%;
   transform: translateX(-50%);
-  width: 86px;
-  height: 5px;
-  background: #a7a7b8;
-  border-radius: 0 0 7px 7px;
-}
-/* L'ombra appoggiata al piano: tiene insieme schermo e base */
-.portatile::after {
-  content: '';
-  position: absolute;
-  left: 8%;
-  right: 8%;
-  bottom: -14px;
-  height: 18px;
-  background: radial-gradient(ellipse 50% 50% at 50% 0%, rgba(22, 22, 29, 0.3), transparent 70%);
-  pointer-events: none;
+  width: 15%;
+  height: 7px;
+  background: #a9a9ba;
+  border-radius: 7px 7px 0 0;
 }
 
+/* Tastiera: i tasti sono due trame incrociate, non cento elementi. */
+.portatile-tastiera {
+  position: absolute;
+  top: 12%;
+  left: 9%;
+  right: 9%;
+  height: 52%;
+  border-radius: 4px;
+  background-color: #1b1b23;
+  background-image:
+    repeating-linear-gradient(0deg, transparent 0 13px, #1b1b23 13px 16px),
+    repeating-linear-gradient(90deg, #3a3a47 0 16px, #1b1b23 16px 19px);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35),
+    0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.portatile-trackpad {
+  position: absolute;
+  bottom: 9%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 27%;
+  height: 24%;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #b6b6c6, #c9c9d6);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.22),
+    inset 0 2px 3px rgba(0, 0, 0, 0.16);
+}
+
+@media (max-width: 960px) {
+  .portatile-corpo {
+    height: 150px;
+  }
+}
 @media (max-width: 640px) {
   .portatile-schermo {
-    padding: 18px 9px 10px;
+    padding: 17px 8px 10px;
+    border-radius: 13px 13px 6px 6px;
   }
-  .portatile-base {
-    height: 10px;
-    margin: 0 -4%;
+  .portatile-corpo {
+    height: 110px;
   }
 }
 
@@ -2308,5 +2352,18 @@ h4 {
   }
   .cliente-scatto {
     transition: none;
+  }
+}
+
+/* ── Intestazione sui tablet ─────────────────────────────────────────── */
+/* Fra 640 e 900px il menu orizzontale c'era ancora ma non ci stava: usciva
+   dallo schermo e faceva scorrere la pagina di lato. Sparisce prima, e
+   restano il marchio, l'accesso e il tasto che conta. */
+@media (max-width: 900px) {
+  .menu {
+    display: none;
+  }
+  #nav-register {
+    display: none;
   }
 }
