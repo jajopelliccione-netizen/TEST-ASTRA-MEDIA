@@ -13,6 +13,15 @@ window.addEventListener('load', async () => {
     const escV = (s) => String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    // I pulsanti Instagram non vanno mostrati sulle card dei clienti: il sito
+    // parla solo di siti web. Si riconoscono dal dominio, non dall'etichetta,
+    // cosi' restano nascosti comunque sia stato scritto il nome del link.
+    const instagram = (l) => {
+      try {
+        const host = new URL(l.url, 'https://x').hostname.toLowerCase();
+        return host === 'instagram.com' || host.endsWith('.instagram.com');
+      } catch { return /instagram/i.test(l.url) || /instagram/i.test(l.label || ''); }
+    };
     try {
       const snap = await getDocs(collection(db, 'showcase'));
       const items = snap.docs.map(d => d.data())
@@ -22,7 +31,7 @@ window.addEventListener('load', async () => {
 
       const wrap = document.getElementById('clienti-scroll');
       wrap.innerHTML = items.map(v => {
-        const links = (v.links || []).filter(l => l && l.url).slice(0, 4);
+        const links = (v.links || []).filter(l => l && l.url && !instagram(l)).slice(0, 4);
         return `<article class="cliente">
             <div class="cliente-logo">${v.logo ? `<img src="${escV(v.logo)}" alt="${escV(v.nome)}" loading="lazy">` : ''}</div>
             <h3>${escV(v.nome || '')}</h3>
