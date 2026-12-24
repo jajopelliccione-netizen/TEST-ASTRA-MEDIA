@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { BOZZA_ADATTATA, correzioneFatta, type BozzaAdattata } from './AdattaBozze';
+import { momentoAdatto } from '@/lib/calendario';
 import { RigheConLink } from './RigheConLink';
 import { affidaCliente, approvaEInvia, riscriviBozza, salvaCorrezione, scartaAzienda } from '@/app/azioni';
 
@@ -65,12 +66,13 @@ async function azioneRiscrivi(_precedente: Risultato, form: FormData): Promise<R
 export function SchedaInvio({ d }: { d: DatiScheda }) {
   const [esitoInvio, invia, inviando] = useActionState<Risultato, FormData>(azioneInvia, null);
   const [esitoAffida, affida, affidando] = useActionState<Risultato, FormData>(azioneAffida, null);
-  const esito = esitoInvio ?? esitoAffida;
+  const esito = esitoInvio?.ok ? esitoInvio : esitoAffida?.ok ? esitoAffida : (esitoInvio ?? esitoAffida);
   const [esitoRiscrivi, riscrivi, riscrivendo] = useActionState<Risultato, FormData>(azioneRiscrivi, null);
   const [esitoScarta, scarta, scartando] = useActionState<Risultato, FormData>(azioneScarta, null);
   const inCorso = inviando || affidando || riscrivendo || scartando;
   // L'ultimo testo salvato: quello del server, riscritto, adattato o corretto a mano
   const [testo, setTesto] = useState({ oggetto: d.oggetto, corpo: d.corpo });
+  const [conferma, setConferma] = useState(false);
   const [nota, setNota] = useState<string | null>(null);
   const { oggetto, corpo } = testo;
 
@@ -200,7 +202,7 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
 
       {esito?.errore && (
         <div className="avviso pericolo">
-          <strong>Non inviata.</strong> {esito.errore}
+          <strong>{esito === esitoAffida ? 'Non approvata.' : 'Non inviata.'}</strong> {esito.errore}
         </div>
       )}
 
@@ -217,7 +219,7 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
         </div>
       )}
 
-      <form action={invia}>
+      <form action={affida}>
         <input type="hidden" name="id" value={d.bozzaId} />
 
         <details className="email-pieghevole" open={esitoRiscrivi?.ok || undefined}>
@@ -227,7 +229,7 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
           </summary>
           <div className="campo" style={{ marginTop: 14 }}>
             <label htmlFor={`ogg-${d.bozzaId}`}>Oggetto</label>
-            <input key={oggetto} id={`ogg-${d.bozzaId}`} name="oggetto" defaultValue={oggetto} onBlur={salva} />
+            <input key={oggetto} id={`ogg-${d.bozzaId}`} name="oggetto" defaultValue={oggetto} onBlur={salva} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} />
           </div>
           <div className="campo">
             <label htmlFor={`corpo-${d.bozzaId}`}>Testo</label>
@@ -245,13 +247,39 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
         {nota && <p className="secondario" role="status" style={{ margin: '8px 0' }}>{nota}</p>}
 
         <div className="barra-azioni">
-          <button className="btn principale grande" type="submit" disabled={inCorso || bloccato}>
-            {inCorso ? 'Invio in corso…' : bloccato ? 'Invio bloccato' : 'Invia email'}
-          </button>
-          <button className="btn grande" type="submit" formAction={affida} disabled={inCorso || !d.email}>
-            Approva: ci pensa lui
+          <button className="btn principale grande" type="submit" disabled={inCorso || !d.email}>
+            {affidando ? 'Approvo…' : 'Approva: ci pensa lui'}
           </button>
         </div>
+        <p className="secondario" style={{ margin: '8px 0 0' }}>
+          Scrive e risponde lui, solo nei giorni e negli orari giusti, finché fissa la call.
+        </p>
+
+        {conferma ? (
+          <div className="avviso attenzione" role="alertdialog" aria-label="Conferma invio" style={{ marginTop: 12 }}>
+            <strong>Parte adesso verso {d.email} e non si può annullare.</strong>
+            {!momentoAdatto() && ' In questo momento è festivo o fuori orario: di solito conviene aspettare.'} Alle risposte
+            penserai tu.
+            <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+              <button className="btn piccolo" type="button" onClick={() => setConferma(false)} disabled={inviando}>
+                Annulla
+              </button>
+              <button className="btn rosso piccolo" type="submit" formAction={invia} disabled={inCorso || bloccato}>
+                {inviando ? 'Invio in corso…' : 'Sì, invia adesso'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            className="btn piccolo"
+            type="button"
+            style={{ marginTop: 12 }}
+            onClick={() => setConferma(true)}
+            disabled={inCorso || bloccato}
+          >
+            {bloccato ? 'Invio bloccato' : 'Invia subito io'}
+          </button>
+        )}
       </form>
 
       {esitoRiscrivi?.errore && <div className="avviso pericolo">{esitoRiscrivi.errore}</div>}

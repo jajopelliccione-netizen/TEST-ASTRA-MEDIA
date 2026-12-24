@@ -63,13 +63,13 @@ export default async function DaInviare() {
     <>
       <h1>Da inviare</h1>
       <p className="sottotitolo">
-        Per ogni attività: cosa fa, com&apos;è messo il sito e l&apos;email già scritta. Un tasto e
-        parte.
+        Per ogni attività: cosa fa, com&apos;è messo il sito e l&apos;email già scritta. La approvi e da lì ci
+        pensa lui.
       </p>
 
       {!invioVero && (
         <div className="avviso info">
-          <strong>Invio vero spento.</strong> Se premi «Invia email» l&apos;azienda risulta contattata ma{' '}
+          <strong>Invio vero spento.</strong> Se premi «Invia subito io» l&apos;azienda risulta contattata ma{' '}
           <strong>non riceve niente</strong>. Per vedere un&apos;email arrivare davvero usa il riquadro qui sotto.
         </div>
       )}
