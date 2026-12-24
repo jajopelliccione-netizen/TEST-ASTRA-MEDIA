@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
-import { fissaCall, escludiContatto } from '@/app/azioni';
+import { fissaCall, escludiContatto, riprendiCliente } from '@/app/azioni';
 import { SchedaRisposta } from '@/componenti/SchedaRisposta';
 import { COLORE_INTERESSE, type LivelloInteresse, type Fascia } from '@/lib/tipi';
 import { dataLeggibile, leggiJson, linkWhatsapp, orariProposti } from '@/lib/util';
@@ -140,6 +140,18 @@ export default async function Risposte() {
                       </div>
                     )}
 
+                    {replica?.modelloLlm?.startsWith('auto:') && (
+                      <div className="avviso info" style={{ marginTop: 14 }}>
+                        <strong>La manda lui</strong> nel prossimo orario di lavoro. Puoi inviarla prima tu, anche
+                        corretta, oppure{' '}
+                        <form action={riprendiCliente} style={{ display: 'inline' }}>
+                          <input type="hidden" name="leadId" value={m.leadId} />
+                          <button className="btn piccolo" type="submit">
+                            Continuo io
+                          </button>
+                        </form>
+                      </div>
+                    )}
                     {replica && (
                       <SchedaRisposta key={replica.id} id={replica.id} oggetto={replica.oggetto} corpo={replica.corpo} />
                     )}

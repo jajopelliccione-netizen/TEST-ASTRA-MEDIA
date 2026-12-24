@@ -44,6 +44,9 @@ export async function Nav() {
         Risposte
         {risposteAperte > 0 && <span className="pastiglia">{risposteAperte}</span>}
       </Link>
+      <Link href="/automatico" className="voce">
+        Automatico
+      </Link>
       <Link href="/imparato" className="voce">
         Imparato
       </Link>

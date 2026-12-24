@@ -6,12 +6,24 @@ import { andamento } from '@/worker/impara';
 export const dynamic = 'force-dynamic';
 
 export default async function Imparato() {
-  const [regole, correzioni, settori] = await Promise.all([
+  const [call, clienti, regole, correzioni, settori] = await Promise.all([
+    db.lead.count({ where: { call: { some: { stato: { not: 'ANNULLATA' } } } } }),
+    db.lead.count({ where: { stato: 'CLIENTE' } }),
     db.regola.findMany({ orderBy: { creataIl: 'desc' }, take: 50 }),
     db.correzione.count(),
     andamento(),
   ]);
   const contattati = settori.filter((s) => s.inviate > 0).sort((a, b) => b.interessati - a.interessati);
+
+  const somma = (k: 'inviate' | 'risposte' | 'interessati') => settori.reduce((t, s) => t + s[k], 0);
+  const contatti = somma('inviate');
+  const tappe: Array<[string, number]> = [
+    ['Contattati', contatti],
+    ['Hanno risposto', somma('risposte')],
+    ['Interessati', somma('interessati')],
+    ['Call fissate', call],
+    ['Clienti', clienti],
+  ];
 
   return (
     <>
@@ -45,6 +57,19 @@ export default async function Imparato() {
             </section>
           ))
         )}
+      </div>
+
+      <div className="riquadro" style={{ marginTop: 16 }}>
+        <h2>Da contatto freddo a cliente</h2>
+        {tappe.map(([nome, n]) => (
+          <div className="dato" key={nome}>
+            <span className="chiave">{nome}</span>
+            <span className="valore">
+              {n}
+              {contatti > 0 && nome !== 'Contattati' ? ` · ${Math.round((n / contatti) * 100)}%` : ''}
+            </span>
+          </div>
+        ))}
       </div>
 
       <div className="riquadro" style={{ marginTop: 16 }}>

@@ -851,3 +851,14 @@ h2 {
   background-clip: text;
   color: transparent;
 }
+
+/* Testo di spiegazione anche fuori dai campi dei moduli */
+p.aiuto {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 8px;
+}
+p.aiuto + .btn {
+  margin-top: 12px;
+}

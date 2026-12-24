@@ -116,7 +116,7 @@ async function generaConGroq(lead: DatiEmail, a: EsitoAnalisi): Promise<EmailGen
   const chiave = process.env.GROQ_API_KEY;
   if (!chiave) return null;
 
-  const istruzioni = `Sei chi scrive le email commerciali di Astra Agency, un'agenzia italiana che fa siti web per piccole attività.
+  const istruzioni = `Sei chi scrive le email commerciali di Astra Agency, un'agenzia italiana che realizza soprattutto landing page (siti di una sola pagina) per piccole attività.
 
 Scrivi UNA email a freddo, in italiano, dando del lei.
 
@@ -190,60 +190,79 @@ export async function generaEmail(lead: DatiEmail, a: EsitoAnalisi): Promise<Ema
  * generali sul settore: niente che riguardi la singola attivita', perche' di
  * lei sappiamo solo nome, settore e che sulla mappa non risulta un sito.
  */
-const PER_SETTORE: Record<string, { oggetto: string; testo: string }> = {
+/**
+ * I testi seguono un ordine preciso: cosa abbiamo visto di loro, il cliente che
+ * rischiano di perdere, cosa cambia con una landing page, una sola richiesta.
+ */
+type TestoSettore = { oggetto: string; problema: string; vantaggio: string };
+
+const PER_SETTORE: Record<string, TestoSettore> = {
   ristoranti: {
-    oggetto: 'il menù online',
-    testo: 'Chi sceglie dove cenare di solito vuole vedere prima il menù, qualche foto dei piatti e gli orari, e poi prenotare senza dover telefonare durante il servizio. Un sito fatto bene mette tutto questo in una pagina che si apre subito dal telefono.',
+    oggetto: 'chi cerca un tavolo stasera',
+    problema: 'Chi decide dove cenare sceglie in pochi minuti, dal telefono. Se non trova subito menù, foto e orari, passa al ristorante dopo, senza che lei lo venga a sapere.',
+    vantaggio: 'Con una landing page trova tutto in un colpo solo e prenota con un tocco, anche mentre siete in pieno servizio.',
   },
   pizzerie: {
-    oggetto: 'il menù online',
-    testo: 'Il venerdì sera chi ha voglia di pizza cerca due cose: il menù con i prezzi e il numero da chiamare. Un sito fatto bene le mostra subito dal telefono, con un tasto per ordinare o prenotare il tavolo.',
+    oggetto: 'il venerdì sera, dal telefono',
+    problema: 'Il venerdì sera chi ha voglia di pizza non cerca a lungo: vuole il menù e un numero da chiamare. Se non li trova, ordina altrove.',
+    vantaggio: 'Una landing page glieli mette davanti subito, con un tasto per ordinare e uno per prenotare il tavolo.',
   },
   bar: {
-    oggetto: 'orari e proposte online',
-    testo: 'Chi cerca un bar in zona vuole sapere se è aperto, cosa si mangia e com\'è il posto. Un sito semplice, con foto, orari e proposte per colazione e aperitivo, risponde in pochi secondi.',
+    oggetto: 'chi cerca un bar qui vicino',
+    problema: 'Chi cerca un bar in zona decide in un attimo: guarda se è aperto, com’è il posto e cosa si mangia. Se non lo capisce, entra in quello accanto.',
+    vantaggio: 'Una landing page glielo mostra in pochi secondi: foto, orari, colazioni e aperitivi, e il tasto per arrivare da voi.',
   },
   parrucchieri: {
-    oggetto: 'gli appuntamenti online',
-    testo: 'Tante persone si ricordano di prendere appuntamento la sera, quando il salone è chiuso. Con un sito possono vedere i servizi e i lavori fatti, e chiedere l\'appuntamento in quel momento, senza interrompere chi sta lavorando.',
+    oggetto: 'gli appuntamenti a salone chiuso',
+    problema: 'Tante persone si ricordano dell’appuntamento la sera, quando il salone è chiuso. Il giorno dopo se ne dimenticano, o hanno già scritto a qualcun altro.',
+    vantaggio: 'Con una landing page vedono i vostri lavori e chiedono l’appuntamento in quel momento, senza una telefonata mentre avete le mani occupate.',
   },
   estetica: {
-    oggetto: 'i trattamenti online',
-    testo: 'Prima di prenotare un trattamento si vuole capire in cosa consiste, quanto dura e in che ambiente si va. Un sito fatto bene lo spiega con calma e permette di chiedere l\'appuntamento anche a centro chiuso.',
+    oggetto: 'chi è indeciso su un trattamento',
+    problema: 'Prima di prenotare un trattamento ci si chiede in cosa consiste, quanto dura e in che ambiente si va. Chi resta con il dubbio, di solito, non chiama.',
+    vantaggio: 'Una landing page risponde a quelle domande con calma e porta la persona a chiedere l’appuntamento, anche a centro chiuso.',
   },
   dentisti: {
-    oggetto: 'il sito dello studio',
-    testo: 'Chi deve scegliere un dentista vuole sapere chi lo seguirà, di cosa si occupa lo studio e come fissare la prima visita. Un sito chiaro risponde a queste domande prima ancora della telefonata.',
+    oggetto: 'chi cerca un nuovo dentista',
+    problema: 'Scegliere un dentista è una questione di fiducia. Chi non vi conosce vuole vedere chi lo seguirà e com’è lo studio, e se non lo trova rimanda o guarda altrove.',
+    vantaggio: 'Una landing page presenta lo studio con chiarezza e rende semplice il passo più difficile: chiedere la prima visita.',
   },
   officine: {
-    oggetto: 'preventivi e appuntamenti',
-    testo: 'Chi ha un problema all\'auto cerca dal telefono e vuole capire in fretta se vi occupate del suo caso, dove siete e quando siete aperti. Un sito semplice glielo dice subito, con un tasto per chiamare e uno per chiedere un preventivo.',
+    oggetto: 'chi ha l’auto ferma',
+    problema: 'Chi ha un problema all’auto ha fretta. Cerca dal telefono e chiama la prima officina che gli fa capire di occuparsi proprio del suo caso.',
+    vantaggio: 'Una landing page lo chiarisce subito: cosa fate, dove siete, quando siete aperti, con un tasto per chiamare e uno per il preventivo.',
   },
   palestre: {
-    oggetto: 'corsi e orari online',
-    testo: 'Chi vuole iscriversi in palestra confronta orari, corsi e ambienti prima di passare di persona. Un sito con tutto aggiornato e un modulo per la prova gli fa fare il primo passo.',
+    oggetto: 'chi sta scegliendo la palestra',
+    problema: 'Chi vuole iscriversi confronta orari, corsi e ambienti prima di uscire di casa. La palestra che non trova, o che non capisce, esce dalla lista.',
+    vantaggio: 'Una landing page gli mostra tutto e lo accompagna al primo passo più semplice: chiedere una prova.',
   },
   hotel: {
-    oggetto: 'le prenotazioni dirette',
-    testo: 'Quando un ospite prenota da un portale, una parte dell\'incasso va in commissioni. Un sito vostro, con foto delle camere e richiesta di disponibilità, dà a chi vi ha già trovato un modo per scrivervi direttamente.',
+    oggetto: 'le prenotazioni senza commissioni',
+    problema: 'Quando un ospite prenota da un portale, una parte dell’incasso va in commissioni. Spesso succede anche con chi il vostro nome lo aveva già.',
+    vantaggio: 'Una landing page con le foto delle camere e la richiesta di disponibilità dà a queste persone un modo per scrivervi direttamente.',
   },
   avvocati: {
-    oggetto: 'il sito dello studio',
-    testo: 'Chi cerca un avvocato, anche quando ha ricevuto un consiglio, prima di chiamare controlla di chi si tratta. Un sito sobrio, con le materie seguite e i contatti, conferma che è nel posto giusto.',
+    oggetto: 'chi ha avuto il suo nome da un amico',
+    problema: 'Anche chi riceve un consiglio, prima di chiamare un avvocato controlla di chi si tratta. Se non trova nulla di chiaro, il dubbio resta.',
+    vantaggio: 'Una landing page sobria, con le materie seguite e i contatti, gli conferma che è nel posto giusto.',
   },
   immobiliari: {
-    oggetto: 'gli immobili sul vostro sito',
-    testo: 'Sui portali il vostro annuncio sta accanto a quelli di tutti gli altri. Un sito vostro mostra solo i vostri immobili e raccoglie le richieste di chi vuole vendere casa.',
+    oggetto: 'chi sta per vendere casa',
+    problema: 'Chi vuole vendere casa sceglie prima di tutto a chi affidarla. Sui portali, però, il vostro nome sta in mezzo a quello di tutte le altre agenzie.',
+    vantaggio: 'Una landing page parla solo di voi e porta chi vuole vendere a chiedervi una valutazione.',
   },
   fiorai: {
-    oggetto: 'gli ordini online',
-    testo: 'I fiori si ordinano spesso di fretta e da lontano, per un compleanno o una nascita. Un sito con le composizioni, i prezzi e un modulo per la consegna permette di farlo anche a chi non può passare in negozio.',
+    oggetto: 'chi ordina fiori da lontano',
+    problema: 'I fiori si ordinano spesso di fretta e da lontano, per un compleanno o una nascita. Chi non può passare in negozio compra da chi gli permette di farlo subito.',
+    vantaggio: 'Una landing page con le composizioni, i prezzi e un modulo per la consegna vi rende quella scelta.',
   },
 };
 
-const GENERICO = {
-  oggetto: 'il sito web',
-  testo: 'Chi cerca un\'attività come la sua vuole capire in fretta cosa fa, dove si trova e come contattarla. Un sito semplice, che si apre bene dal telefono, risponde a tutte e tre le domande.',
+const GENERICO: TestoSettore = {
+  oggetto: 'chi vi cerca dal telefono',
+  problema: 'Chi cerca un’attività come la vostra decide in fretta. Se non capisce subito cosa fate, dove siete e come contattarvi, passa alla successiva.',
+  vantaggio: 'Una landing page risponde a tutte e tre le domande e lo porta a scrivervi o a chiamarvi.',
 };
 
 const FRASE_DIFETTO: Array<[RegExp, string]> = [
@@ -266,18 +285,20 @@ export function componiEmail(
   const difetti = FRASE_DIFETTO.filter(([re]) => visto.difetti.some((d) => re.test(d))).map(([, f]) => f);
 
   const apertura = visto.urlSito
-    ? `ho visitato il sito di ${nome} e ho notato ${difetti.length > 1 ? 'alcune cose' : 'una cosa'} che vale la pena sistemare:\n\n${difetti.map((d) => `- ${d}`).join('\n')}`
+    ? `ho aperto il sito di ${nome} come farebbe un vostro cliente, e ${difetti.length > 1 ? 'mi hanno fermato queste cose' : 'mi ha fermato una cosa'}:\n\n${difetti.map((d) => `- ${d}`).join('\n')}`
     : visto.social
-      ? `cercando attività a ${lead.citta} ho trovato ${nome} e la vostra pagina ${visto.social}, ma non un sito vostro. Per questo le scrivo: di mestiere faccio siti per attività come la sua.`
-      : `cercando attività a ${lead.citta} ho trovato ${nome}, ma non un sito vostro. Per questo le scrivo: di mestiere faccio siti per attività come la sua.`;
-
-  const chiusura = visto.urlSito
-    ? 'Di mestiere faccio siti per attività come la sua. In una call di venti minuti le mostro come lo sistemerei e quanto costerebbe. Senza impegno. Quando le sarebbe comodo?'
-    : 'Se un sito non ce l’ha ancora, in una call di venti minuti le faccio vedere come potrebbe essere il suo e quanto costerebbe. Senza impegno. Quando le sarebbe comodo?';
+      ? `cercando attività a ${lead.citta} ho trovato ${nome} e la vostra pagina ${visto.social}, ma non un sito vostro.`
+      : `cercando attività a ${lead.citta} ho trovato ${nome}, ma non un sito vostro.`;
 
   return {
-    oggetto: visto.urlSito ? `Il sito di ${nome}` : `${nome}: ${s.oggetto}`,
-    corpo: `Buongiorno,\n\n${apertura}\n\n${s.testo}\n\n${chiusura}`,
+    oggetto: `${nome}: ${s.oggetto}`,
+    corpo: [
+      'Buongiorno,',
+      apertura,
+      s.problema,
+      `${s.vantaggio} È un sito di una sola pagina, pensato per far fare al cliente una cosa sola: contattarvi. È quello che realizziamo in Astra Agency.`,
+      'Le va di vedere come potrebbe essere la vostra? Bastano venti minuti in call, senza impegno: mi risponda «sì» e le propongo due orari.',
+    ].join('\n\n'),
     modello: 'scheda',
   };
 }
@@ -294,9 +315,13 @@ export async function personalizza(
 ): Promise<EmailGenerata> {
   const conFirma = (e: EmailGenerata) => ({ ...e, corpo: `${e.corpo.trim()}\n\n${piePagina()}` });
   const r = await chiediJson<{ oggetto?: unknown; corpo?: unknown }>(
-    `Scrivi email commerciali per Astra Agency, che fa siti web per piccole attività italiane. Ricevi un'email di partenza e i fatti che conosciamo sull'azienda. Riscrivila perché sembri scritta a mano per quell'azienda.
+    `Scrivi email commerciali per Astra Agency, che realizza soprattutto landing page (siti di una sola pagina) per piccole attività italiane. Ricevi un'email di partenza e i fatti che conosciamo sull'azienda. Riscrivila perché sembri scritta a mano per quell'azienda.
 
-- Italiano corretto, dando del lei. Da 70 a 160 parole. Inizia con "Buongiorno," e chiudi proponendo una call di venti minuti senza impegno.
+- Italiano corretto, dando del lei. Da 70 a 150 parole, frasi brevi. Inizia con "Buongiorno,".
+- Segui questo ordine, senza titoli: 1) qualcosa di vero e specifico su di loro, non su di noi; 2) il cliente che rischiano di perdere, raccontato in una situazione concreta; 3) cosa cambia per loro con una landing page (vantaggi, non caratteristiche tecniche); 4) UNA sola richiesta facile: rispondere «sì» per fissare una call di venti minuti senza impegno.
+- Persuadi con la concretezza: niente aggettivi vuoti ("professionale", "innovativo", "a 360 gradi"), niente critiche che offendono, niente urgenze, numeri o clienti inventati.
+- L'oggetto nomina l'azienda o la situazione del suo cliente e dice il vero: niente maiuscole, punti esclamativi o finti "Re:".
+- La proposta è una landing page. La prima volta che la nomini spiega che è un sito di una sola pagina.
 - Usa SOLO i fatti ricevuti. Non inventare e non dedurre: niente complimenti su piatti, lavori o recensioni che non hai visto.
 - Se un sito "non risulta", scrivi che non l'hai trovato, mai che non esiste.
 - Niente prezzi, sconti, promesse di risultato, link o firma.

@@ -6,9 +6,11 @@ import { db } from '@/lib/db';
 import { STATI_LEAD, type StatoLead } from '@/lib/tipi';
 import { analizzaSito } from '@/worker/analisi';
 import { preparaScheda } from '@/worker/prepara';
+import { affida, leggiAuto, orarioLeggibile, riprendi, salvaAuto } from '@/worker/auto';
 import { ricorda } from '@/worker/memoria';
+import { decidi } from '@/worker/risposte';
+import { imparaCorrezione, spedisciBozza } from '@/worker/spedisci';
 import { generaEmail } from '@/worker/email';
-import { inviaEmail } from '@/worker/invio';
 
 /** Scrive una riga nel diario. Non deve mai far fallire l'azione principale. */
 async function registra(tipo: string, leadId?: string, dettaglio?: string) {
@@ -180,57 +182,96 @@ export async function preparaLead(form: FormData) {
   revalidatePath(`/lead/${id}`);
 }
 
-const uguale = (s: string) => s.replace(/\s+/g, ' ').trim();
+const aggiornaCode = () => {
+  for (const p of ['/approvazioni', '/risposte', '/automatico', '/']) revalidatePath(p);
+};
+const testoCorretto = (form: FormData) => ({ oggetto: testo(form, 'oggetto'), corpo: testo(form, 'corpo') });
 
-/** Approva e consegna in un gesto solo: e' il tasto "Invia" della dashboard. */
+/** «Invia»: questa email parte adesso. */
 export async function approvaEInvia(form: FormData) {
-  const id = testo(form, 'id');
-  if (!id) return { errore: 'Bozza non indicata.' };
+  const esito = await spedisciBozza(testo(form, 'id'), testoCorretto(form));
+  aggiornaCode();
+  return esito;
+}
 
+/**
+ * «Approva: ci pensa lui». Azione separata da «Invia» apposta: non spedisce
+ * niente, mette la prima email in coda per il primo momento adatto.
+ */
+export async function affidaCliente(form: FormData): Promise<{ ok: true; inCoda: true } | { errore: string }> {
+  const id = testo(form, 'id');
+  const corretta = testoCorretto(form);
   const bozza = await db.bozzaEmail.findUnique({ where: { id }, include: { lead: true } });
   if (!bozza) return { errore: 'Bozza non trovata.' };
+  if (!(await leggiAuto()).acceso) return { errore: 'Prima accendi «Automatico» e scegli gli orari delle call.' };
 
-  // Il testo mostrato puo' essere stato corretto a mano: vale quello
-  const oggetto = testo(form, 'oggetto') || bozza.oggetto;
-  const corpo = testo(form, 'corpo') || bozza.corpo;
-
-  const eRisposta = bozza.stato === 'RISPOSTA_PRONTA';
-  if (!eRisposta && bozza.stato !== 'DA_APPROVARE') return { errore: 'Questa bozza non è più valida: ricarica la pagina.' };
-  const ultima = eRisposta
-    ? await db.messaggio.findFirst({ where: { leadId: bozza.leadId, direzione: 'ENTRATA' }, orderBy: { dataIl: 'desc' } })
-    : null;
-
-  const esito = await inviaEmail({
-    leadId: bozza.leadId,
-    bozzaId: bozza.id,
-    destinatario: ultima?.mittente || bozza.lead.email || '',
-    oggetto,
-    corpo,
-    ...(eRisposta ? { rispostaA: ultima?.messageId ?? null } : {}),
+  const corpo = corretta.corpo || bozza.corpo;
+  const presa = await db.bozzaEmail.updateMany({
+    where: { id, stato: 'DA_APPROVARE' },
+    data: { stato: 'IN_CODA', oggetto: corretta.oggetto || bozza.oggetto, corpo, decisaIl: new Date() },
   });
+  if (presa.count !== 1) return { errore: 'Questa bozza non è più valida: ricarica la pagina.' };
+  await affida(bozza.leadId);
+  await db.lead.update({ where: { id: bozza.leadId }, data: { stato: 'APPROVATA' } });
+  await imparaCorrezione('PRIMA_EMAIL', bozza.lead.settore, bozza.corpo, corpo);
+  await registra('AFFIDATO', bozza.leadId);
+  aggiornaCode();
+  return { ok: true, inCoda: true };
+}
 
-  if (!esito.ok) {
-    await registra('INVIO_BLOCCATO', bozza.leadId, esito.motivo);
-    revalidatePath('/approvazioni');
-    return { errore: esito.motivo };
-  }
-
-  await db.bozzaEmail.update({
-    where: { id },
-    data: { oggetto, corpo, stato: 'APPROVATA', decisaIl: new Date() },
-  });
-
-  // Quello che la persona ha cambiato e' la lezione piu' preziosa
-  if (uguale(corpo) !== uguale(bozza.corpo))
-    await db.correzione.create({
-      data: { tipo: eRisposta ? 'RISPOSTA' : 'PRIMA_EMAIL', settore: bozza.lead.settore, prima: bozza.corpo, dopo: corpo },
-    });
-
+/** Accende o spegne l'automatico e salva orari e prezzi. */
+export async function salvaAutomatico(_prima: unknown, form: FormData) {
+  const intero = (k: string) => {
+    const v = testo(form, k).replace(/[^\d]/g, '');
+    return v ? Number(v) : null;
+  };
+  const ora = (k: string) => (/^\d\d:\d\d$/.test(testo(form, k)) ? testo(form, k) : '');
+  const c = {
+    acceso: testo(form, 'acceso') === 'si',
+    giorni: form.getAll('giorni').map(Number).filter((g) => g >= 0 && g <= 6),
+    dalle: ora('dalle'),
+    alle: ora('alle'),
+    minimo: intero('minimo'),
+    massimo: intero('massimo'),
+  };
+  if (!c.dalle || !c.alle || c.dalle >= c.alle) return { errore: 'L’orario di fine deve essere dopo quello di inizio.' };
+  if (c.acceso && !c.giorni.length) return { errore: 'Scegli almeno un giorno per le call.' };
+  if ((c.minimo == null) !== (c.massimo == null)) return { errore: 'Per i prezzi servono sia il minimo sia quello di partenza.' };
+  if (c.minimo != null && (c.minimo < 1 || c.minimo > c.massimo!)) return { errore: 'Il minimo deve essere più basso del prezzo di partenza.' };
+  await salvaAuto(c);
+  revalidatePath('/automatico');
   revalidatePath('/approvazioni');
-  revalidatePath('/risposte');
-  revalidatePath('/');
-  revalidatePath(`/lead/${bozza.leadId}`);
-  return { ok: true, simulato: esito.simulato };
+  return { ok: true };
+}
+
+/** «Continuo io»: il sistema smette di scrivere a questo cliente. */
+export async function riprendiCliente(form: FormData) {
+  const leadId = testo(form, 'leadId');
+  await riprendi(leadId);
+  await db.bozzaEmail.updateMany({ where: { leadId, stato: 'IN_CODA' }, data: { stato: 'DA_APPROVARE' } });
+  await db.bozzaEmail.updateMany({
+    where: { leadId, stato: 'RISPOSTA_PRONTA', modelloLlm: { startsWith: 'auto:' } },
+    data: { modelloLlm: 'workers-ai' },
+  });
+  await registra('RIPRESO_A_MANO', leadId);
+  for (const p of ['/approvazioni', '/risposte', '/automatico']) revalidatePath(p);
+}
+
+/** Una conversazione finta: tu fai il cliente. Non salva e non manda niente. */
+export async function provaConversazione(settore: string, turni: Array<{ da: 'noi' | 'cliente'; testo: string }>) {
+  const ultimo = turni.at(-1);
+  if (!ultimo || ultimo.da !== 'cliente') return { errore: 'Scrivi un messaggio da cliente.' };
+  const d = await decidi({ nome: 'Attività di prova', settore, citta: 'Bologna' }, turni.slice(0, -1).slice(-8), ultimo.testo);
+  return {
+    risposta: d.corpo,
+    esito: d.passo
+      ? `Mi fermerei e passerei a te: ${d.passo}.`
+      : d.azione === 'CALL'
+        ? `Risponderei da solo e segnerei la call: ${orarioLeggibile(d.orario!)}.`
+        : d.azione === 'WHATSAPP'
+          ? `Risponderei da solo e ti passerei il numero ${d.telefono}.`
+          : 'Risponderei da solo.',
+  };
 }
 
 // ── Approvazione email ──────────────────────────────────────────────────
@@ -322,7 +363,7 @@ export async function scartaAzienda(form: FormData) {
   if (!lead) return;
   await ricorda([lead]);
   await db.bozzaEmail.updateMany({
-    where: { leadId: lead.id, stato: { in: ['DA_APPROVARE', 'RISPOSTA_PRONTA'] } },
+    where: { leadId: lead.id, stato: { in: ['DA_APPROVARE', 'RISPOSTA_PRONTA', 'IN_CODA'] } },
     data: { stato: 'RIFIUTATA', decisaIl: new Date() },
   });
   await db.lead.update({ where: { id: lead.id }, data: { stato: 'SCARTATO' } });
@@ -355,7 +396,7 @@ export async function escludiContatto(form: FormData) {
   // Qualunque lead con quell'indirizzo smette di essere contattabile
   await db.lead.updateMany({ where: { email }, data: { stato: 'NON_CONTATTABILE' } });
   await db.bozzaEmail.updateMany({
-    where: { lead: { email }, stato: { in: ['DA_APPROVARE', 'RISPOSTA_PRONTA'] } },
+    where: { lead: { email }, stato: { in: ['DA_APPROVARE', 'RISPOSTA_PRONTA', 'IN_CODA'] } },
     data: { stato: 'RIFIUTATA', decisaIl: new Date() },
   });
   await registra('CONTATTO_ESCLUSO', undefined, `${email} (${motivo})`);

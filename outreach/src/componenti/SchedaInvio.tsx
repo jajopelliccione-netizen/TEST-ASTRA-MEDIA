@@ -3,9 +3,9 @@
 import { useActionState } from 'react';
 import Link from 'next/link';
 import { RigheConLink } from './RigheConLink';
-import { approvaEInvia, rifiutaBozza, scartaAzienda } from '@/app/azioni';
+import { affidaCliente, approvaEInvia, rifiutaBozza, scartaAzienda } from '@/app/azioni';
 
-type Risultato = { ok?: boolean; simulato?: boolean; errore?: string } | null;
+type Risultato = { ok?: boolean; simulato?: boolean; inCoda?: boolean; errore?: string } | null;
 
 export type DatiScheda = {
   bozzaId: string;
@@ -32,17 +32,24 @@ async function azioneInvia(_precedente: Risultato, form: FormData): Promise<Risu
   return (await approvaEInvia(form)) as Risultato;
 }
 
+async function azioneAffida(_precedente: Risultato, form: FormData): Promise<Risultato> {
+  return (await affidaCliente(form)) as Risultato;
+}
+
 export function SchedaInvio({ d }: { d: DatiScheda }) {
-  const [esito, invia, inCorso] = useActionState<Risultato, FormData>(azioneInvia, null);
+  const [esitoInvio, invia, inviando] = useActionState<Risultato, FormData>(azioneInvia, null);
+  const [esitoAffida, affida, affidando] = useActionState<Risultato, FormData>(azioneAffida, null);
+  const esito = esitoInvio ?? esitoAffida;
+  const inCorso = inviando || affidando;
 
   if (esito?.ok) {
     return (
       <div className="riquadro">
         <div className="avviso ok-invio" style={{ marginBottom: 0 }}>
           <strong>
-            {esito.simulato ? 'Simulata (non è partita davvero).' : 'Inviata.'}
+            {esito.inCoda ? 'Approvata.' : esito.simulato ? 'Simulata (non è partita davvero).' : 'Inviata.'}
           </strong>{' '}
-          {d.ragioneSociale} è passata a «Email inviata».{' '}
+          {d.ragioneSociale} {esito.inCoda ? 'è in coda: scrive lui appena è l’orario giusto.' : 'è passata a «Email inviata».'}{' '}
           <Link href={`/lead/${d.leadId}`} style={{ textDecoration: 'underline' }}>
             Apri la scheda
           </Link>
@@ -150,6 +157,9 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
         <div className="barra-azioni">
           <button className="btn principale grande" type="submit" disabled={inCorso || bloccato}>
             {inCorso ? 'Invio in corso…' : bloccato ? 'Invio bloccato' : 'Invia email'}
+          </button>
+          <button className="btn grande" type="submit" formAction={affida} disabled={inCorso || !d.email}>
+            Approva: ci pensa lui
           </button>
         </div>
       </form>

@@ -17,6 +17,7 @@
  * dominio: e' il modo piu' veloce per finire nello spam per mesi.
  */
 
+import { CITTA } from '@/lib/citta';
 import { db } from '@/lib/db';
 import { maiViste, ricorda } from './memoria';
 
@@ -110,37 +111,12 @@ function settoreDi(tags: Record<string, string>): string | null {
 
 // ── Dove cercare ───────────────────────────────────────────────────────────
 
-/**
- * Da "Corato" al riquadro di coordinate che lo contiene.
- *
- * Si usa un riquadro e non l'area amministrativa di Overpass perche' la
- * ricerca per area fallisce in silenzio quando il livello amministrativo non
- * corrisponde: "Bari" a livello 6 e' la citta' metropolitana e restituisce
- * zero risultati senza dire perche'. Il riquadro non ha questo problema.
- */
-export async function riquadroDi(
-  citta: string,
-): Promise<{ sud: number; ovest: number; nord: number; est: number; nomeCompleto: string }> {
-  const url = new URL('https://nominatim.openstreetmap.org/search');
-  url.searchParams.set('q', `${citta}, Italia`);
-  url.searchParams.set('format', 'json');
-  url.searchParams.set('limit', '1');
-  url.searchParams.set('featureType', 'settlement');
-
-  const risposta = await fetch(url, {
-    headers: { 'User-Agent': AGENTE },
-    signal: AbortSignal.timeout(8_000),
-  });
-  if (!risposta.ok) throw new Error(`Nominatim ha risposto ${risposta.status} cercando «${citta}»`);
-
-  const esiti = (await risposta.json()) as Array<{
-    boundingbox: [string, string, string, string];
-    display_name: string;
-  }>;
-  if (!esiti.length) throw new Error(`Non trovo nessun comune italiano di nome «${citta}»`);
-
-  const [sud, nord, ovest, est] = esiti[0].boundingbox.map(Number);
-  return { sud, ovest, nord, est, nomeCompleto: esiti[0].display_name };
+/** Circa 11 km per lato attorno al centro: la citta', non la provincia. */
+function riquadroDi(citta: string) {
+  const centro = CITTA[citta];
+  if (!centro) throw new Error(`«${citta}» non è fra le città di src/lib/citta.ts`);
+  const [lat, lon] = centro;
+  return { sud: lat - 0.05, nord: lat + 0.05, ovest: lon - 0.07, est: lon + 0.07 };
 }
 
 // ── Lettura dei tag ────────────────────────────────────────────────────────
@@ -258,8 +234,8 @@ export function daElemento(el: ElementoOsm, cittaCercata: string): LeadTrovato |
 
 /** Tutte le attivita' della citta', nei nostri settori, con un'email o un sito. */
 export async function cerca(citta: string, scadenza = Date.now() + 60_000): Promise<LeadTrovato[]> {
-  const r = await riquadroDi(citta);
-  const area = `(${r.sud},${r.ovest},${r.nord},${r.est})`;
+  const r = riquadroDi(citta);
+  const area = `(${[r.sud, r.ovest, r.nord, r.est].map((n) => n.toFixed(3)).join(',')})`;
   // Una riga per chiave e campo: molto piu' leggera, per i server della mappa,
   // di un'espressione su tutti i tag
   const valori = new Map<string, string[]>();

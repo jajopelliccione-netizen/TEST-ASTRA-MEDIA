@@ -89,8 +89,9 @@ export async function impara(): Promise<string | null> {
   ]);
 
   const esito = await chiediJson<{ nuove?: Array<{ testo?: string; motivo?: string }>; da_togliere?: string[] }>(
-    `Sei il responsabile commerciale di Astra Agency, che vende siti web a piccole attività italiane via email. Migliora il modo in cui vengono scritte le email, ricavando regole brevi e concrete dai dati che ricevi: correzioni fatte dal titolare, reazioni dei clienti, andamento per settore.
+    `Sei il responsabile commerciale di Astra Agency, che vende soprattutto landing page (siti di una sola pagina) a piccole attività italiane via email. Migliora il modo in cui vengono scritte le email, ricavando regole brevi e concrete dai dati che ricevi: correzioni fatte dal titolare, reazioni dei clienti, andamento per settore.
 
+- Le email seguono già questo ordine: osservazione vera su di loro, cliente che rischiano di perdere, vantaggio, una sola richiesta facile. Le regole lo affinano, non lo stravolgono.
 - Una regola dice COME scrivere (tono, lunghezza, argomenti, ordine, proposta). Massimo 200 caratteri.
 - Proponine al massimo 3 nuove, solo se i dati le sostengono. Se non bastano, nessuna.
 - Con meno di 10 email inviate non trarre conclusioni dalle percentuali: usa solo le correzioni.

@@ -11,6 +11,7 @@ import {
   type Fonte,
   type TipoSoggetto,
 } from '@/lib/tipi';
+import { giudica } from '@/lib/giudizio';
 import { dataLeggibile, leggiJson, linkWhatsapp } from '@/lib/util';
 import { cambiaStatoLead, eliminaLead, escludiContatto, preparaLead } from '@/app/azioni';
 
@@ -35,6 +36,7 @@ export default async function DettaglioLead({ params }: { params: Promise<{ id: 
     : null;
 
   const problemi = leggiJson<string[]>(lead.analisi?.problemi, []);
+  const g = giudica(lead.stato, lead.messaggi);
   const haRisposto = lead.messaggi.some((m) => m.direzione === 'ENTRATA');
   const wa = haRisposto
     ? linkWhatsapp(
@@ -77,8 +79,59 @@ export default async function DettaglioLead({ params }: { params: Promise<{ id: 
         </div>
       )}
 
+      <div className="riquadro" style={{ marginBottom: 16 }}>
+        <h2>Come sta andando</h2>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
+          <strong style={{ color: g.colore }}>{g.temperatura}</strong>
+          <span>
+            possibilità che compri: <strong>{g.punti}%</strong>
+          </span>
+        </div>
+        <div style={{ height: 8, borderRadius: 99, background: 'rgba(255,255,255,.08)', overflow: 'hidden' }}>
+          <div style={{ height: '100%', width: `${g.punti}%`, background: g.colore }} />
+        </div>
+        {g.riassunto && <p style={{ marginTop: 12 }}>{g.riassunto}</p>}
+        <ul className="elenco-problemi" style={{ marginTop: 10 }}>
+          {g.motivi.map((m) => (
+            <li key={m}>{m}</li>
+          ))}
+        </ul>
+        <p className="aiuto">È una stima basata su questi segnali, non una certezza.</p>
+      </div>
+
       <div className="due-colonne">
         <div>
+          {/* ── Conversazione ────────────────────────────────────── */}
+          <div className="riquadro">
+            <h2>Conversazione</h2>
+            {lead.messaggi.length === 0 ? (
+              <p className="secondario" style={{ fontSize: '.86rem' }}>
+                Nessuna email ancora scambiata.
+              </p>
+            ) : (
+              <div style={{ display: 'grid', gap: 12 }}>
+                {lead.messaggi.map((m) => (
+                  <div
+                    key={m.id}
+                    className={`email ${m.direzione === 'ENTRATA' ? 'entrata' : 'uscita'}`}
+                  >
+                    <div className="secondario" style={{ fontSize: '.75rem', marginBottom: 6 }}>
+                      {m.direzione === 'ENTRATA' ? '← ricevuta' : '→ inviata'} ·{' '}
+                      {dataLeggibile(m.dataIl)}
+                    </div>
+                    <div className="oggetto">{m.oggetto}</div>
+                    <div className="corpo">{m.corpo}</div>
+                    {m.estrazione && (
+                      <p className="aiuto" style={{ marginTop: 10 }}>
+                        Interesse {m.estrazione.interesse.toLowerCase().replace('_', ' ')}: {m.estrazione.riassunto}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* ── Analisi del sito ─────────────────────────────────── */}
           <div className="riquadro">
             <h2>Analisi del sito</h2>
@@ -114,7 +167,7 @@ export default async function DettaglioLead({ params }: { params: Promise<{ id: 
                         'sì'
                       )
                     ) : (
-                      <span style={{ color: 'var(--pink)' }}>no</span>
+                      <span style={{ color: 'var(--pink)' }}>non trovato</span>
                     )}
                   </span>
                 </div>
@@ -157,32 +210,6 @@ export default async function DettaglioLead({ params }: { params: Promise<{ id: 
                   </>
                 )}
               </>
-            )}
-          </div>
-
-          {/* ── Conversazione ────────────────────────────────────── */}
-          <div className="riquadro">
-            <h2>Conversazione</h2>
-            {lead.messaggi.length === 0 ? (
-              <p className="secondario" style={{ fontSize: '.86rem' }}>
-                Nessuna email ancora scambiata.
-              </p>
-            ) : (
-              <div style={{ display: 'grid', gap: 12 }}>
-                {lead.messaggi.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`email ${m.direzione === 'ENTRATA' ? 'entrata' : 'uscita'}`}
-                  >
-                    <div className="secondario" style={{ fontSize: '.75rem', marginBottom: 6 }}>
-                      {m.direzione === 'ENTRATA' ? '← ricevuta' : '→ inviata'} ·{' '}
-                      {dataLeggibile(m.dataIl)}
-                    </div>
-                    <div className="oggetto">{m.oggetto}</div>
-                    <div className="corpo">{m.corpo}</div>
-                  </div>
-                ))}
-              </div>
             )}
           </div>
 

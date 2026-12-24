@@ -33,7 +33,6 @@
     // Schede nuove al giorno, e quante al massimo in attesa in «Da inviare»
     "BOZZE_AL_GIORNO": "10",
     "BOZZE_IN_ATTESA_MAX": "15",
-    "RICERCA_CITTA": "Bari,Barletta,Andria,Trani,Altamura,Molfetta,Bitonto,Monopoli,Taranto,Brindisi,Lecce,Foggia",
     "MITTENTE_EMAIL": "proposte@proposte.astragency.it",
     "MITTENTE_NOME": "Astra Agency",
     "REPLY_TO": "info@astragency.it",

@@ -112,7 +112,7 @@ npm run prova:cloudflare   # nel motore vero di Cloudflare
 | # | Passo del flusso | Stato |
 |---|------------------|-------|
 | 1 | Ricerca lead | ✅ fatto su OpenStreetMap (`src/worker/ricerca.ts`) |
-| 1b | Ricerca quotidiana con scheda e bozza | ✅ fatto — l'invio resta manuale |
+| 1b | Ricerca quotidiana con scheda e bozza | ✅ fatto — scrive da solo solo ai clienti approvati |
 | 2 | Analisi del sito (esiste? quanto è messo male?) | ✅ fatto |
 | 3 | Generazione email su misura | ✅ fatto (LLM, con modello interno di riserva) |
 | 3b | Approvazione manuale prima dell'invio | ✅ fatto |
@@ -154,10 +154,17 @@ invece di aprire una chat verso un numero inesistente.
 
 ### Lavori pianificati
 
-Nessuno dei due manda email: si parte sempre da un tasto premuto da una persona.
+Il primo contatto parte sempre da una scelta di una persona: «Invia email» (subito) o
+«Approva: ci pensa lui». Con il secondo il sistema scrive e risponde da solo a quel
+cliente (`src/worker/auto.ts`) finché fissa una call o riceve un numero WhatsApp:
 
-- **Ogni mezz'ora, 7-16 UTC** (`/api/ciclo`): cerca attività nelle città di
-  `RICERCA_CITTA`, guarda il sito, prepara scheda e bozza in «Da inviare». Fino a
+- solo con `INVIO_ATTIVO` e l'interruttore in «Automatico» accesi;
+- solo lun-ven 9-18 ora italiana, mai nei festivi (`src/lib/calendario.ts`);
+- ogni replica passa da `controlla()`: prezzi nella fascia, orari liberi, niente
+  sconti, garanzie o link. Al primo dubbio si ferma e avvisa. Prove: `prove/automatico.ts`.
+
+- **Ogni mezz'ora, 7-16 UTC** (`/api/ciclo`): cerca attività nei capoluoghi di
+  tutta Italia (`src/lib/citta.ts`, o solo in `RICERCA_CITTA` se impostata), guarda il sito, prepara scheda e bozza in «Da inviare». Fino a
   `BOZZE_AL_GIORNO`, e si ferma con `BOZZE_IN_ATTESA_MAX` bozze in coda. Una volta
   al giorno rilegge correzioni e reazioni e aggiorna le regole di «Imparato».
 - **Ogni dieci minuti** (`posta.js`): legge `IMAP_USER` in sola lettura e porta in
