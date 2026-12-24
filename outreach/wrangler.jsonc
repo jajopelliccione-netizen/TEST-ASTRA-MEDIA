@@ -1,0 +1,27 @@
+{
+  "name": "astra-outreach",
+  // Lo stesso account che possiede astragency.it (vedi cloudflare-worker/)
+  "account_id": "9693cab51386c13b9267c77ca8b2fbab",
+  "main": "worker-cf.js",
+  "compatibility_date": "2026-09-01",
+  // global_fetch_strictly_public: senza, le chiamate ad astragency.it/api
+  // salterebbero il Worker del sito, essendo sullo stesso dominio.
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "astra-outreach" }],
+  "routes": [{ "pattern": "outreach.astragency.it", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "astra-outreach",
+      // Da sostituire con quello stampato da `npx wrangler d1 create astra-outreach`
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrazioni"
+    }
+  ],
+  // Ogni mezz'ora, lun-ven, 7-16 UTC (8-17 in Italia d'inverno, 9-18 d'estate)
+  "triggers": { "crons": ["*/30 7-16 * * MON-FRI"] }
+}

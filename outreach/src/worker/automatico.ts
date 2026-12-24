@@ -11,8 +11,8 @@
  * nella coda di approvazione. Disiscrizioni, tetto giornaliero e requisiti di
  * legge li controlla inviaEmail, come per il tasto della dashboard.
  *
- * Ogni giro fa poco e si ferma: su Netlify una funzione viene interrotta dopo
- * pochi secondi. Il ritmo lo da' il lavoro pianificato.
+ * Ogni giro fa poco e si ferma: il ritmo lo da' il
+ * lavoro pianificato.
  */
 
 import { db } from '@/lib/db';

@@ -4,8 +4,13 @@
  * Si lancia con `npm run db:seed` ed e' ripetibile (prima svuota).
  */
 import { PrismaClient } from '@prisma/client';
+import { PrismaD1 } from '@prisma/adapter-d1';
+import { getPlatformProxy } from 'wrangler';
 
-const db = new PrismaClient();
+// Sempre il D1 locale, mai quello online
+type Locale = { DB: ConstructorParameters<typeof PrismaD1>[0] };
+let locale: Awaited<ReturnType<typeof getPlatformProxy<Locale>>>;
+let db: PrismaClient;
 
 /** Una data a N giorni da oggi, all'ora indicata. */
 function giorno(scarto: number, ora = 10, minuti = 0): Date {
@@ -27,6 +32,9 @@ function prossimo(giornoSettimana: number): string {
 }
 
 async function main() {
+  locale = await getPlatformProxy<Locale>();
+  db = new PrismaClient({ adapter: new PrismaD1(locale.env.DB) });
+
   // Ordine inverso rispetto alle dipendenze
   await db.eventoLog.deleteMany();
   await db.estrazione.deleteMany();
@@ -291,4 +299,7 @@ main()
     console.error(e);
     process.exit(1);
   })
-  .finally(() => db.$disconnect());
+  .finally(async () => {
+    await db?.$disconnect();
+    await locale?.dispose();
+  });

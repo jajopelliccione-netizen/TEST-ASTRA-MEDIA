@@ -1,6 +1,6 @@
 /**
  * L'unico ingresso dal quale il ciclo automatico puo' essere avviato da
- * fuori: lo chiama il lavoro pianificato di Netlify (netlify/functions).
+ * fuori: lo chiama il lavoro pianificato di Cloudflare (worker-cf.js).
  *
  * E' l'unica rotta che il middleware lascia passare senza accesso, perche' un
  * lavoro pianificato non ha un cookie di sessione. Al posto del cookie c'e'
@@ -17,7 +17,6 @@ import { timingSafeEqual } from 'node:crypto';
 import { cicloAutomatico } from '@/worker/automatico';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60;
 
 function segretoGiusto(intestazione: string | null): boolean {
   const atteso = process.env.CRON_SEGRETO;
@@ -40,7 +39,6 @@ export async function POST(richiesta: Request) {
   try {
     const resoconto = await cicloAutomatico({
       maxInvii: Number(process.env.INVII_PER_GIRO) || 1,
-      // La funzione pianificata che ci chiama viene interrotta a 30 secondi
       budgetMs: 22_000,
     });
     return Response.json(resoconto);

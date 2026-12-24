@@ -6,12 +6,14 @@
 // senza toccare il resto del codice.
 
 generator client {
-  provider = "prisma-client-js"
+  provider   = "prisma-client-js"
+  engineType = "client"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider = "sqlite"
+  // Serve solo agli strumenti di Prisma: il programma usa D1 (src/lib/db.ts)
+  url      = "file:./non-usato.db"
 }
 
 /// Un'attivita' da contattare.

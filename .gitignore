@@ -30,3 +30,9 @@ outreach/**/.next/
 outreach/**/dist/
 outreach/**/build/
 .DS_Store
+
+# Cloudflare: valori segreti per le prove in locale
+.dev.vars
+.dev.vars.*
+outreach/.open-next/
+outreach/prisma/*.db

@@ -1,0 +1,4 @@
+/outreach/* / 302
+/cloudflare-worker/* / 302
+/firebase-functions/* / 302
+/firestore.rules / 302

@@ -1,20 +1,21 @@
+import { cache } from 'react';
 import { PrismaClient } from '@prisma/client';
+import { PrismaD1 } from '@prisma/adapter-d1';
+import { getCloudflareContext } from '@opennextjs/cloudflare';
 
 /**
- * Collegamento al database (Postgres).
+ * Collegamento al database D1 di Cloudflare.
  *
- * Nessun adattatore e nessuna magia: il sistema gira su un runtime Node, che
- * e' quello per cui Prisma e' fatto. Ci avevo provato sui Worker di
- * Cloudflare, ma li' Prisma pretende il suo motore nativo, che su quel
- * runtime non puo' esistere — anche il generatore dedicato se lo porta
- * dietro. Meglio un host che esegue Node che mezza libreria riscritta.
+ * Il client si crea a ogni richiesta e non una volta sola: su Cloudflare una
+ * connessione aperta in una richiesta non puo' essere usata da un'altra.
  */
-const globalePerPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const client = cache(() => {
+  const { DB } = getCloudflareContext().env as unknown as {
+    DB: ConstructorParameters<typeof PrismaD1>[0];
+  };
+  return new PrismaClient({ adapter: new PrismaD1(DB) });
+});
 
-export const db =
-  globalePerPrisma.prisma ??
-  new PrismaClient({ log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'] });
-
-// In sviluppo Next ricarica i moduli a ogni salvataggio: senza questa cache
-// si aprirebbe una connessione nuova a ogni modifica.
-if (process.env.NODE_ENV !== 'production') globalePerPrisma.prisma = db;
+export const db = new Proxy({} as PrismaClient, {
+  get: (_vuoto, campo) => Reflect.get(client(), campo),
+});

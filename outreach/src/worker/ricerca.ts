@@ -248,7 +248,7 @@ export async function salva(lead: LeadTrovato[]) {
     const esistente = await db.lead.findFirst({
       where: {
         OR: [
-          { email: { equals: l.email, mode: 'insensitive' } },
+          { email: l.email },
           { ragioneSociale: l.ragioneSociale, citta: l.citta },
         ],
       },

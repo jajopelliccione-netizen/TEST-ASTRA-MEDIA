@@ -10,7 +10,8 @@
  */
 
 const DURATA_GIORNI = 14;
-const ITERAZIONI = 200_000;
+/** Il massimo che Cloudflare accetta in una sola chiamata. */
+const ITERAZIONI = 100_000;
 export const NOME_COOKIE = 'astra_sessione';
 
 const testo = new TextEncoder();
@@ -36,15 +37,17 @@ function confrontoCostante(a: string, b: string): boolean {
  */
 export async function impronta(password: string, saleEsa: string): Promise<string> {
   const sale = Uint8Array.from(saleEsa.match(/.{2}/g)!.map((h) => parseInt(h, 16)));
-  const chiave = await crypto.subtle.importKey('raw', testo.encode(password), 'PBKDF2', false, [
-    'deriveBits',
-  ]);
-  const bit = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt: sale, iterations: ITERAZIONI, hash: 'SHA-256' },
-    chiave,
-    256,
-  );
-  return esadecimale(bit);
+  // Due passaggi in fila: lo stesso costo di prima per chi va a tentativi
+  let dati: BufferSource = testo.encode(password);
+  for (let passaggio = 0; passaggio < 2; passaggio++) {
+    const chiave = await crypto.subtle.importKey('raw', dati, 'PBKDF2', false, ['deriveBits']);
+    dati = await crypto.subtle.deriveBits(
+      { name: 'PBKDF2', salt: sale, iterations: ITERAZIONI, hash: 'SHA-256' },
+      chiave,
+      256,
+    );
+  }
+  return esadecimale(dati as ArrayBuffer);
 }
 
 /** Formato memorizzato in PASSWORD_HASH: "sale:impronta". */

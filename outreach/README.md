@@ -11,8 +11,8 @@ porta a una call.
 `TEST-ASTRA-MEDIA` è un repository **pubblico** e il workflow di deploy
 pubblica l'intera cartella su GitHub Pages. Per questo:
 
-- `outreach/` è **escluso dal deploy** (`.github/workflows/deploy.yml`), quindi
-  non viene mai servito su astragency.it;
+- astragency.it e' servito da Cloudflare Pages, che pubblica tutta la
+  cartella: `_redirects` impedisce che `outreach/` si apra dal sito;
 - il deploy ha un **controllo di sicurezza** che lo fa fallire se un `.env`, un
   database o una chiave finiscono per sbaglio nei file da pubblicare;
 - `.env`, `*.db` e `outreach/data/` sono in `.gitignore`: **i dati dei lead non
@@ -79,51 +79,32 @@ lasciato sul tavolo:
 - senza `PASSWORD_HASH` e `SESSION_SECRET` il modulo di accesso si rifiuta
   di funzionare, invece di lasciare aperto.
 
-### Messa online (Netlify + Neon, entrambi gratuiti)
+### Messa online (Cloudflare)
 
-```bash
-cd outreach
-npm run password -- "una password lunga e che non usi altrove"
-```
+La dashboard e' un Worker (`astra-outreach`) con database D1, nello stesso
+account del sito. Dal Terminale, dentro `outreach/`:
 
-Stampa `PASSWORD_HASH` e `SESSION_SECRET`.
+1. `npm install` e poi `npx wrangler login`
+2. `npx wrangler d1 create astra-outreach`: copia il `database_id` stampato in
+   `wrangler.jsonc` (non e' un segreto)
+3. `npm run db:online` crea le tabelle
+4. `npm run password -- "una password lunga"`; copia `.env.example` in
+   `.env.segreti` e compilalo
+5. `npm run pubblica`, poi `npm run segreti`
 
-1. **neon.tech** — crea un progetto, copia la stringa di connessione
-   (`postgresql://...`). Piano gratuito, nessuna scadenza.
-2. **netlify.com** — collega il repository. `netlify.toml` dice gia' tutto:
-   cartella `outreach`, Node 22, build con Prisma.
-3. In **Site configuration -> Environment variables** incolla le righe di
-   `.env.example` compilate, compresa `DATABASE_URL` di Neon.
-4. Una volta sola, per creare le tabelle:
-   `DATABASE_URL="...neon..." npx prisma db push`
-5. Per avere `outreach.astragency.it` invece dell'indirizzo `.netlify.app`:
-   su Cloudflare aggiungi un record **CNAME** `outreach` che punta al nome
-   del sito Netlify.
+Indirizzo: `https://outreach.astragency.it`. Finche' mancano i segreti non si
+entra e il ciclo non parte.
 
-#### Perche' non Vercel, e perche' non Cloudflare
-
-**Vercel** era la scelta ovvia (Next.js e' loro), ma il piano gratuito
-Hobby **vieta l'uso commerciale**, e questo strumento serve a cercare
-clienti: sarebbero stati 20$/mese.
-
-**Cloudflare** sarebbe stato il posto naturale — dominio, DNS e Worker sono
-gia' li'. Ci ho provato davvero: adattatore OpenNext, database D1,
-configurazione completa. L'applicazione partiva e il login funzionava nel
-runtime di Cloudflare, ma **Prisma sui Worker pretende il suo motore
-nativo**, che li' non puo' esistere; anche il generatore dedicato a
-`workerd` se lo porta dietro. Le alternative erano riscrivere tutte le
-query in SQL a mano o rinunciare a Prisma: due settimane di lavoro per
-cambiare hosting. Netlify esegue Node, dove tutto questo semplicemente
-funziona, e il suo piano gratuito l'uso commerciale lo consente.
+Il piano gratuito concede 10 ms di calcolo per richiesta. Se compare l'errore
+1102, serve il piano Workers a pagamento.
 
 ### Prove in locale
 
 ```bash
 npm install
-npm run db:locale      # schema su SQLite, niente database esterno
-npm run setup
+npm run setup          # D1 locale con dati finti
 npm run dev            # http://localhost:3100
-npm run db:online      # rimettilo su Postgres prima di pubblicare
+npm run prova:cloudflare   # nel motore vero di Cloudflare
 ```
 
 ## A che punto siamo
@@ -173,7 +154,7 @@ invece di aprire una chat verso un numero inesistente.
 
 ### Ciclo automatico
 
-`netlify/functions/ciclo-automatico.mts` chiama `/api/ciclo` ogni mezz'ora nei
+Il lavoro pianificato (`worker-cf.js`) chiama `/api/ciclo` ogni mezz'ora nei
 giorni feriali. Ogni giro cerca una zona di `RICERCA_ZONE` se la coda è vuota e
 manda `INVII_PER_GIRO` email. Tocca solo i lead trovati da lui: quelli inseriti
 a mano restano da approvare.
