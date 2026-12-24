@@ -116,7 +116,7 @@ npm run prova:cloudflare   # nel motore vero di Cloudflare
 | 2 | Analisi del sito (esiste? quanto è messo male?) | ✅ fatto |
 | 3 | Generazione email su misura | ✅ fatto (LLM, con modello interno di riserva) |
 | 3b | Approvazione manuale prima dell'invio | ✅ fatto |
-| 4 | Invio con dominio dedicato, SPF/DKIM/DMARC | ✅ fatto — spento da `INVIO_ATTIVO` |
+| 4 | Invio con dominio dedicato, SPF/DKIM/DMARC | ✅ fatto — acceso (`INVIO_ATTIVO`) |
 | 5 | Lettura risposte, replica suggerita, apprendimento | ✅ fatto — serve `IMAP_PASSWORD` |
 | 6 | Dashboard (anche da telefono) | ✅ fatto |
 | 7 | Conferma call via email + Meet | parziale: la call si fissa, l'email di conferma no |

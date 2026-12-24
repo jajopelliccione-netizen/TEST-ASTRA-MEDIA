@@ -28,7 +28,7 @@
   "vars": {
     "AUTOMATICO_ATTIVO": "true",
     // Interruttore generale: con "false" ogni invio e' solo simulato
-    "INVIO_ATTIVO": "false",
+    "INVIO_ATTIVO": "true",
     "INVII_MAX_GIORNO": "10",
     // Schede nuove al giorno, e quante al massimo in attesa in «Da inviare»
     "BOZZE_AL_GIORNO": "10",
