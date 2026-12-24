@@ -27,7 +27,8 @@
   <p id="errore" role="alert"></p>
 </form>
 <div id="esito" hidden>
-  <p>Copia ogni valore su Cloudflare, nel segreto con lo stesso nome.</p>
+  <p>Copia ogni valore su Cloudflare, nel segreto con lo stesso nome. Tutti e cinque vanno in <b>astra-outreach</b>; gli ultimi due, identici, anche in <b>astra-notify</b>.</p>
+  <p><b>Non chiudere e non ricaricare questa pagina finché non hai finito:</b> i valori cambierebbero.</p>
 </div>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -55,6 +56,8 @@ $('modulo').addEventListener('submit', async (e) => {
     PASSWORD_HASH: esa(sale) + ':' + (await impronta(p, sale)),
     SESSION_SECRET: esa(caso(32)),
     CRON_SEGRETO: esa(caso(32)),
+    ADMIN_API_KEY: esa(caso(32)),
+    UNSUBSCRIBE_SECRET: esa(caso(32)),
   };
   $('esito').querySelectorAll('.voce').forEach((v) => v.remove());
   for (const [nome, valore] of Object.entries(valori)) {
