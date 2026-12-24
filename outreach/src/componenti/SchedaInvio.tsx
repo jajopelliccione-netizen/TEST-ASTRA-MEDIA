@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { RigheConLink } from './RigheConLink';
 import { affidaCliente, approvaEInvia, riscriviBozza, scartaAzienda } from '@/app/azioni';
 
-type Risultato = { ok?: boolean; simulato?: boolean; inCoda?: boolean; errore?: string } | null;
+type Risultato = { ok?: boolean; simulato?: boolean; inCoda?: boolean; oggetto?: string; corpo?: string; errore?: string } | null;
 
 export type DatiScheda = {
   bozzaId: string;
@@ -27,10 +27,23 @@ export type DatiScheda = {
   bloccanti: string[];
 };
 
-/** Da `(precedente, form)` a quello che si aspetta useActionState. */
-async function azioneInvia(_precedente: Risultato, form: FormData): Promise<Risultato> {
-  return (await approvaEInvia(form)) as Risultato;
-}
+/**
+ * Da un'azione del server a quello che si aspetta useActionState. Se il server
+ * non risponde la scheda lo dice, invece di far cadere tutta la pagina.
+ */
+const protetta =
+  (azione: (form: FormData) => Promise<unknown>) =>
+  async (_precedente: Risultato, form: FormData): Promise<Risultato> => {
+    try {
+      return ((await azione(form)) as Risultato) ?? { errore: NON_RIUSCITO };
+    } catch {
+      return { errore: NON_RIUSCITO };
+    }
+  };
+const NON_RIUSCITO = 'Il server non ha risposto. Ricarica la pagina e controlla prima di riprovare.';
+const azioneInvia = protetta(approvaEInvia);
+const azioneAffida = protetta(affidaCliente);
+const azioneScarta = protetta(scartaAzienda);
 
 /** Con la richiesta parte anche il testo a schermo, comprese le correzioni a mano. */
 async function azioneRiscrivi(_precedente: Risultato, form: FormData): Promise<Risultato> {
@@ -46,16 +59,25 @@ async function azioneRiscrivi(_precedente: Risultato, form: FormData): Promise<R
   }
 }
 
-async function azioneAffida(_precedente: Risultato, form: FormData): Promise<Risultato> {
-  return (await affidaCliente(form)) as Risultato;
-}
-
 export function SchedaInvio({ d }: { d: DatiScheda }) {
   const [esitoInvio, invia, inviando] = useActionState<Risultato, FormData>(azioneInvia, null);
   const [esitoAffida, affida, affidando] = useActionState<Risultato, FormData>(azioneAffida, null);
   const esito = esitoInvio ?? esitoAffida;
   const [esitoRiscrivi, riscrivi, riscrivendo] = useActionState<Risultato, FormData>(azioneRiscrivi, null);
-  const inCorso = inviando || affidando || riscrivendo;
+  const [esitoScarta, scarta, scartando] = useActionState<Risultato, FormData>(azioneScarta, null);
+  const inCorso = inviando || affidando || riscrivendo || scartando;
+  const oggetto = esitoRiscrivi?.oggetto ?? d.oggetto;
+  const corpo = esitoRiscrivi?.corpo ?? d.corpo;
+
+  if (esitoScarta?.ok)
+    return (
+      <div className="riquadro">
+        <div className="avviso info" style={{ marginBottom: 0 }}>
+          {d.ragioneSociale} scartata: non te la propongo più.
+        </div>
+      </div>
+    );
+
 
   if (esito?.ok) {
     return (
@@ -150,20 +172,20 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
 
         <details className="email-pieghevole" open={esitoRiscrivi?.ok || undefined}>
           <summary>
-            <span className="riga-oggetto">{d.oggetto}</span>
+            <span className="riga-oggetto">{oggetto}</span>
             <span className="apri">leggi e correggi</span>
           </summary>
           <div className="campo" style={{ marginTop: 14 }}>
             <label htmlFor={`ogg-${d.bozzaId}`}>Oggetto</label>
-            <input key={d.oggetto} id={`ogg-${d.bozzaId}`} name="oggetto" defaultValue={d.oggetto} />
+            <input key={oggetto} id={`ogg-${d.bozzaId}`} name="oggetto" defaultValue={oggetto} />
           </div>
           <div className="campo">
             <label htmlFor={`corpo-${d.bozzaId}`}>Testo</label>
             <textarea
-              key={d.corpo}
+              key={corpo}
               id={`corpo-${d.bozzaId}`}
               name="corpo"
-              defaultValue={d.corpo}
+              defaultValue={corpo}
               style={{ minHeight: 280 }}
             />
             {d.modello && <p className="aiuto">Scritta da: {d.modello}</p>}
@@ -190,7 +212,8 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
         </button>
       </form>
 
-      <form action={scartaAzienda} style={{ marginTop: 8 }}>
+      {esitoScarta?.errore && <div className="avviso pericolo">{esitoScarta.errore}</div>}
+      <form action={scarta} style={{ marginTop: 8 }}>
         <input type="hidden" name="leadId" value={d.leadId} />
         <button className="btn rosso piccolo" type="submit">
           Non mi interessa, non propormela più

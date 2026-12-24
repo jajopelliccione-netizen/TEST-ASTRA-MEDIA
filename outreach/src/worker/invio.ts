@@ -51,7 +51,16 @@ export async function inviateOggi(): Promise<number> {
 export async function motiviPerNonInviare(
   destinatario: string | null | undefined,
   corpo: string,
-  { allinea = true, risposta = false }: { allinea?: boolean; risposta?: boolean } = {},
+  {
+    allinea = true,
+    risposta = false,
+    contesto,
+  }: {
+    allinea?: boolean;
+    risposta?: boolean;
+    /** Dati gia' letti, per controllare tante email con una lettura sola */
+    contesto?: { soppressi: Map<string, string>; giaOggi: number };
+  } = {},
 ): Promise<string[]> {
   const motivi: string[] = [];
 
@@ -70,17 +79,17 @@ export async function motiviPerNonInviare(
     return motivi; // senza destinatario il resto non ha senso
   }
 
-  const soppresso = await db.soppressione.findUnique({
-    where: { email: destinatario.toLowerCase() },
-  });
-  if (soppresso)
-    motivi.push(`Questo indirizzo è nella lista di esclusione (${soppresso.motivo}): non va contattato.`);
+  const indirizzo = destinatario.toLowerCase();
+  const escluso = contesto
+    ? contesto.soppressi.get(indirizzo)
+    : (await db.soppressione.findUnique({ where: { email: indirizzo } }))?.motivo;
+  if (escluso) motivi.push(`Questo indirizzo è nella lista di esclusione (${escluso}): non va contattato.`);
 
   if (/\[INSERISCI/i.test(corpo)) motivi.push('C’è ancora un punto da completare: cerca [INSERISCI nel testo.');
 
   for (const m of cosaMancaPerLegge(corpo)) motivi.push(`Email incompleta: ${m}.`);
 
-  const giaOggi = await inviateOggi();
+  const giaOggi = contesto?.giaOggi ?? (await inviateOggi());
   const tetto = tettoGiornaliero();
   // Il tetto vale per chi non ci conosce, non per chi ci ha appena scritto
   if (!risposta && giaOggi >= tetto)

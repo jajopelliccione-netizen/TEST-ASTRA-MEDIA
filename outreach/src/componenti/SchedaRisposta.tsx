@@ -8,7 +8,13 @@ type Esito = { ok?: boolean; simulato?: boolean; errore?: string } | null;
 /** La replica proposta: si manda com'e' o si corregge prima. */
 export function SchedaRisposta({ id, oggetto, corpo }: { id: string; oggetto: string; corpo: string }) {
   const [esito, invia, inCorso] = useActionState<Esito, FormData>(
-    async (_prima, form) => (await approvaEInvia(form)) as Esito,
+    async (_prima, form) => {
+      try {
+        return (await approvaEInvia(form)) as Esito;
+      } catch {
+        return { errore: 'Il server non ha risposto. Ricarica la pagina e controlla prima di riprovare.' };
+      }
+    },
     null,
   );
 

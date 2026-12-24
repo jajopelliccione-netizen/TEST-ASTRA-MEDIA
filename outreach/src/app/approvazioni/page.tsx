@@ -2,19 +2,32 @@ import { db } from '@/lib/db';
 import { leggiJson } from '@/lib/util';
 import { SchedaInvio, type DatiScheda } from '@/componenti/SchedaInvio';
 import { motiviPerNonInviare, inviateOggi } from '@/worker/invio';
-import { sincronizzaSoppressioni } from '@/worker/soppressioni';
 
 export const dynamic = 'force-dynamic';
 
-export default async function DaInviare() {
-  const bozze = await db.bozzaEmail.findMany({
-    where: { stato: 'DA_APPROVARE' },
-    orderBy: { creataIl: 'asc' },
-    include: { lead: { include: { analisi: true } } },
-  });
+/** Poche per volta: il server gratuito ha poco tempo per disegnare la pagina. */
+const PER_PAGINA = 5;
 
-  // Una sola sincronizzazione per tutta la pagina, non una per scheda.
-  await sincronizzaSoppressioni();
+export default async function DaInviare() {
+  const dove = { stato: 'DA_APPROVARE' };
+  const [bozze, inTutto, partiteOggi] = await Promise.all([
+    db.bozzaEmail.findMany({
+      where: dove,
+      orderBy: { creataIl: 'asc' },
+      take: PER_PAGINA,
+      include: { lead: { include: { analisi: true } } },
+    }),
+    db.bozzaEmail.count({ where: dove }),
+    inviateOggi(),
+  ]);
+
+  // Una lettura sola per tutte le schede. L'elenco del sito si riallinea al
+  // momento dell'invio, che e' quando conta.
+  const email = bozze.map((b) => b.lead.email?.toLowerCase()).filter((e): e is string => Boolean(e));
+  const soppressi = new Map(
+    (await db.soppressione.findMany({ where: { email: { in: email } } })).map((s) => [s.email, s.motivo]),
+  );
+  const contesto = { soppressi, giaOggi: partiteOggi };
 
   // I motivi di blocco si calcolano qui, una volta: cosi' il tasto arriva gia'
   // spento e con la spiegazione, invece di fallire dopo il click.
@@ -35,11 +48,10 @@ export default async function DaInviare() {
       oggetto: b.oggetto,
       corpo: b.corpo,
       modello: b.modelloLlm,
-      bloccanti: await motiviPerNonInviare(b.lead.email, b.corpo, { allinea: false }),
+      bloccanti: await motiviPerNonInviare(b.lead.email, b.corpo, { allinea: false, contesto }),
     })),
   );
 
-  const partiteOggi = await inviateOggi();
   const tetto = Number(process.env.INVII_MAX_GIORNO) || 25;
   const invioVero = String(process.env.INVIO_ATTIVO).toLowerCase() === 'true';
 
@@ -88,6 +100,11 @@ export default async function DaInviare() {
           {schede.map((d) => (
             <SchedaInvio key={d.bozzaId} d={d} />
           ))}
+          {inTutto > schede.length && (
+            <a className="btn" href="/approvazioni">
+              Aggiorna: ce ne sono altre {inTutto - schede.length} dopo queste
+            </a>
+          )}
         </div>
       )}
     </>

@@ -20,10 +20,13 @@ export async function Nav() {
   let daApprovare = 0;
   let risposteAperte = 0;
   try {
-    [daApprovare, risposteAperte] = await Promise.all([
-      db.bozzaEmail.count({ where: { stato: 'DA_APPROVARE' } }),
-      db.bozzaEmail.count({ where: { stato: 'RISPOSTA_PRONTA' } }),
-    ]);
+    const conti = await db.bozzaEmail.groupBy({
+      by: ['stato'],
+      where: { stato: { in: ['DA_APPROVARE', 'RISPOSTA_PRONTA'] } },
+      _count: true,
+    });
+    daApprovare = conti.find((c) => c.stato === 'DA_APPROVARE')?._count ?? 0;
+    risposteAperte = conti.find((c) => c.stato === 'RISPOSTA_PRONTA')?._count ?? 0;
   } catch {
     /* nessun contatore, pazienza */
   }

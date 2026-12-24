@@ -182,16 +182,13 @@ export async function preparaLead(form: FormData) {
   revalidatePath(`/lead/${id}`);
 }
 
-const aggiornaCode = () => {
-  for (const p of ['/approvazioni', '/risposte', '/automatico', '/']) revalidatePath(p);
-};
+// I tasti delle schede non ridisegnano la pagina: la scheda mostra da sola
+// l'esito. Ridisegnarla a ogni clic superava il tempo concesso al server.
 const testoCorretto = (form: FormData) => ({ oggetto: testo(form, 'oggetto'), corpo: testo(form, 'corpo') });
 
 /** «Invia»: questa email parte adesso. */
 export async function approvaEInvia(form: FormData) {
-  const esito = await spedisciBozza(testo(form, 'id'), testoCorretto(form));
-  aggiornaCode();
-  return esito;
+  return spedisciBozza(testo(form, 'id'), testoCorretto(form));
 }
 
 /**
@@ -215,7 +212,6 @@ export async function affidaCliente(form: FormData): Promise<{ ok: true; inCoda:
   await db.lead.update({ where: { id: bozza.leadId }, data: { stato: 'APPROVATA' } });
   await imparaCorrezione('PRIMA_EMAIL', bozza.lead.settore, bozza.corpo, corpo);
   await registra('AFFIDATO', bozza.leadId);
-  aggiornaCode();
   return { ok: true, inCoda: true };
 }
 
@@ -300,7 +296,9 @@ export async function approvaBozza(form: FormData) {
 }
 
 /** «Riscrivi»: corregge questa email sul posto, partendo dal testo che si vede. */
-export async function riscriviBozza(form: FormData): Promise<{ ok: true } | { errore: string }> {
+export async function riscriviBozza(
+  form: FormData,
+): Promise<{ ok: true; oggetto: string; corpo: string } | { errore: string }> {
   const id = testo(form, 'id');
   const richiesta = testo(form, 'motivo');
   const bozza = await db.bozzaEmail.findUnique({ where: { id }, include: { lead: { include: { analisi: true } } } });
@@ -322,8 +320,7 @@ export async function riscriviBozza(form: FormData): Promise<{ ok: true } | { er
       data: { tipo: 'PRIMA_EMAIL', settore: bozza.lead.settore, prima: attuale.corpo, dopo: `Indicazione del titolare: ${richiesta}\n\n${nuova.corpo}` },
     });
   await registra('BOZZA_RISCRITTA', bozza.leadId, richiesta);
-  revalidatePath('/approvazioni');
-  return { ok: true };
+  return { ok: true, ...nuova };
 }
 
 // ── Call ────────────────────────────────────────────────────────────────
@@ -354,9 +351,9 @@ export async function fissaCall(form: FormData) {
 }
 
 /** «Non mi interessa»: esce dall'elenco e non viene mai piu' riproposta. */
-export async function scartaAzienda(form: FormData) {
+export async function scartaAzienda(form: FormData): Promise<{ ok: true } | { errore: string }> {
   const lead = await db.lead.findUnique({ where: { id: testo(form, 'leadId') } });
-  if (!lead) return;
+  if (!lead) return { errore: 'Azienda non trovata: ricarica la pagina.' };
   await ricorda([lead]);
   await db.bozzaEmail.updateMany({
     where: { leadId: lead.id, stato: { in: ['DA_APPROVARE', 'RISPOSTA_PRONTA', 'IN_CODA'] } },
@@ -364,9 +361,7 @@ export async function scartaAzienda(form: FormData) {
   });
   await db.lead.update({ where: { id: lead.id }, data: { stato: 'SCARTATO' } });
   await registra('SCARTATO_A_MANO', lead.id);
-  revalidatePath('/');
-  revalidatePath('/approvazioni');
-  revalidatePath(`/lead/${lead.id}`);
+  return { ok: true };
 }
 
 /** Spegne o riaccende una regola che il sistema si e' dato da solo. */
