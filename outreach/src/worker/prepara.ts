@@ -76,7 +76,7 @@ export async function preparaScheda(lead: {
   email: string | null;
   sitoUrl: string | null;
   note: string | null;
-}, indicazione?: string): Promise<{ stato: EsitoPreparazione; motivo: string }> {
+}): Promise<{ stato: EsitoPreparazione; motivo: string }> {
   const chiudi = async (stato: EsitoPreparazione, motivo: string) => {
     await db.lead.update({ where: { id: lead.id }, data: { stato } });
     await db.eventoLog.create({ data: { leadId: lead.id, tipo: 'SCHEDA', dettaglio: `${stato}: ${motivo}` } });
@@ -169,7 +169,6 @@ export async function preparaScheda(lead: {
     base,
     lead,
     [riassuntoAttivita, riassuntoSito.replace(/https?:\S+/g, ''), ...difetti].join('\n'),
-    indicazione,
   );
   await db.bozzaEmail.updateMany({
     where: { leadId: lead.id, stato: 'DA_APPROVARE' },

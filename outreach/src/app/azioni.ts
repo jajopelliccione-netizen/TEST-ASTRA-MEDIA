@@ -10,7 +10,7 @@ import { affida, leggiAuto, orarioLeggibile, riprendi, salvaAuto } from '@/worke
 import { ricorda } from '@/worker/memoria';
 import { decidi } from '@/worker/risposte';
 import { imparaCorrezione, spedisciBozza } from '@/worker/spedisci';
-import { generaEmail } from '@/worker/email';
+import { generaEmail, riscrivi } from '@/worker/email';
 
 /** Scrive una riga nel diario. Non deve mai far fallire l'azione principale. */
 async function registra(tipo: string, leadId?: string, dettaglio?: string) {
@@ -299,35 +299,31 @@ export async function approvaBozza(form: FormData) {
   revalidatePath(`/lead/${bozza.leadId}`);
 }
 
-export async function rifiutaBozza(form: FormData) {
+/** «Riscrivi»: corregge questa email sul posto, partendo dal testo che si vede. */
+export async function riscriviBozza(form: FormData): Promise<{ ok: true } | { errore: string }> {
   const id = testo(form, 'id');
-  if (!id) return;
+  const richiesta = testo(form, 'motivo');
+  const bozza = await db.bozzaEmail.findUnique({ where: { id }, include: { lead: { include: { analisi: true } } } });
+  if (!bozza || bozza.stato !== 'DA_APPROVARE') return { errore: 'Questa bozza non è più valida: ricarica la pagina.' };
 
-  const bozza = await db.bozzaEmail.findUnique({ where: { id }, include: { lead: true } });
-  if (!bozza) return;
+  const a = bozza.lead.analisi;
+  const attuale = { oggetto: testo(form, 'oggetto') || bozza.oggetto, corpo: testo(form, 'corpo') || bozza.corpo };
+  const nuova = await riscrivi(
+    attuale,
+    bozza.lead,
+    [a?.riassuntoAttivita, a?.riassuntoSito, a?.problemi].filter(Boolean).join('\n').replace(/https?:\S+/g, ''),
+    richiesta,
+  );
+  if ('errore' in nuova) return nuova;
 
-  await db.bozzaEmail.update({
-    where: { id },
-    data: {
-      stato: 'RIFIUTATA',
-      motivoRifiuto: testoOpzionale(form, 'motivo'),
-      decisaIl: new Date(),
-    },
-  });
-  // Torna indietro di un passo: il lead resta analizzato, serve una bozza nuova
-  await db.lead.update({ where: { id: bozza.leadId }, data: { stato: 'ANALIZZATO' } });
-  const motivo = testo(form, 'motivo');
-  await registra('BOZZA_RIFIUTATA', bozza.leadId, motivo);
-
-  // Il motivo vale come correzione, e la bozza si riscrive subito
-  if (motivo)
+  await db.bozzaEmail.updateMany({ where: { id, stato: 'DA_APPROVARE' }, data: nuova });
+  if (richiesta)
     await db.correzione.create({
-      data: { tipo: 'PRIMA_EMAIL', settore: bozza.lead.settore, prima: bozza.corpo, dopo: `Indicazione del titolare: ${motivo}` },
+      data: { tipo: 'PRIMA_EMAIL', settore: bozza.lead.settore, prima: attuale.corpo, dopo: `Indicazione del titolare: ${richiesta}\n\n${nuova.corpo}` },
     });
-  if (bozza.lead.fonte === 'OSM') await preparaScheda(bozza.lead, motivo);
-
+  await registra('BOZZA_RISCRITTA', bozza.leadId, richiesta);
   revalidatePath('/approvazioni');
-  revalidatePath('/');
+  return { ok: true };
 }
 
 // ── Call ────────────────────────────────────────────────────────────────

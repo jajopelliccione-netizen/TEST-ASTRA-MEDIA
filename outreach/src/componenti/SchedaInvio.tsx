@@ -3,7 +3,7 @@
 import { useActionState } from 'react';
 import Link from 'next/link';
 import { RigheConLink } from './RigheConLink';
-import { affidaCliente, approvaEInvia, rifiutaBozza, scartaAzienda } from '@/app/azioni';
+import { affidaCliente, approvaEInvia, riscriviBozza, scartaAzienda } from '@/app/azioni';
 
 type Risultato = { ok?: boolean; simulato?: boolean; inCoda?: boolean; errore?: string } | null;
 
@@ -32,6 +32,20 @@ async function azioneInvia(_precedente: Risultato, form: FormData): Promise<Risu
   return (await approvaEInvia(form)) as Risultato;
 }
 
+/** Con la richiesta parte anche il testo a schermo, comprese le correzioni a mano. */
+async function azioneRiscrivi(_precedente: Risultato, form: FormData): Promise<Risultato> {
+  const id = String(form.get('id'));
+  for (const [campo, prefisso] of [['oggetto', 'ogg'], ['corpo', 'corpo']]) {
+    const el = document.getElementById(`${prefisso}-${id}`) as HTMLInputElement | HTMLTextAreaElement | null;
+    if (el) form.set(campo, el.value);
+  }
+  try {
+    return (await riscriviBozza(form)) as Risultato;
+  } catch {
+    return { errore: 'Non ha funzionato. Riprova: il testo è rimasto com’era.' };
+  }
+}
+
 async function azioneAffida(_precedente: Risultato, form: FormData): Promise<Risultato> {
   return (await affidaCliente(form)) as Risultato;
 }
@@ -40,7 +54,8 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
   const [esitoInvio, invia, inviando] = useActionState<Risultato, FormData>(azioneInvia, null);
   const [esitoAffida, affida, affidando] = useActionState<Risultato, FormData>(azioneAffida, null);
   const esito = esitoInvio ?? esitoAffida;
-  const inCorso = inviando || affidando;
+  const [esitoRiscrivi, riscrivi, riscrivendo] = useActionState<Risultato, FormData>(azioneRiscrivi, null);
+  const inCorso = inviando || affidando || riscrivendo;
 
   if (esito?.ok) {
     return (
@@ -133,18 +148,19 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
       <form action={invia}>
         <input type="hidden" name="id" value={d.bozzaId} />
 
-        <details className="email-pieghevole">
+        <details className="email-pieghevole" open={esitoRiscrivi?.ok || undefined}>
           <summary>
             <span className="riga-oggetto">{d.oggetto}</span>
             <span className="apri">leggi e correggi</span>
           </summary>
           <div className="campo" style={{ marginTop: 14 }}>
             <label htmlFor={`ogg-${d.bozzaId}`}>Oggetto</label>
-            <input id={`ogg-${d.bozzaId}`} name="oggetto" defaultValue={d.oggetto} />
+            <input key={d.oggetto} id={`ogg-${d.bozzaId}`} name="oggetto" defaultValue={d.oggetto} />
           </div>
           <div className="campo">
             <label htmlFor={`corpo-${d.bozzaId}`}>Testo</label>
             <textarea
+              key={d.corpo}
               id={`corpo-${d.bozzaId}`}
               name="corpo"
               defaultValue={d.corpo}
@@ -164,11 +180,13 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
         </div>
       </form>
 
-      <form action={rifiutaBozza} className="riga-rifiuto">
+      {esitoRiscrivi?.errore && <div className="avviso pericolo">{esitoRiscrivi.errore}</div>}
+      {esitoRiscrivi?.ok && !riscrivendo && <div className="avviso ok-invio">Riscritta: la leggi qui sopra.</div>}
+      <form action={riscrivi} className="riga-rifiuto">
         <input type="hidden" name="id" value={d.bozzaId} />
-        <input name="motivo" placeholder="Cosa cambieresti" aria-label="Cosa cambieresti" />
-        <button className="btn rosso piccolo" type="submit">
-          Riscrivi
+        <input name="motivo" placeholder="Cosa cambieresti? Es. più corta, più diretta" aria-label="Cosa cambieresti" />
+        <button className="btn piccolo" type="submit" disabled={inCorso}>
+          {riscrivendo ? 'Riscrivo…' : 'Riscrivi'}
         </button>
       </form>
 
