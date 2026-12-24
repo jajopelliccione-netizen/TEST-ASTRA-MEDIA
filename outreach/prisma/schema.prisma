@@ -207,3 +207,37 @@ model EventoLog {
 
   @@index([creatoIl])
 }
+
+/// Tutte le aziende gia' proposte, contattate o scartate. Resta anche se la
+/// scheda viene eliminata, quindi contiene solo impronte (SHA-256) e non dati.
+model Memoria {
+  chiave   String   @id
+  creataIl DateTime @default(now())
+}
+
+/// Una correzione fatta a mano a una bozza: e' da qui che il sistema impara.
+model Correzione {
+  id       String   @id @default(cuid())
+  /// PRIMA_EMAIL | RISPOSTA
+  tipo     String
+  settore  String
+  prima    String
+  dopo     String
+  creataIl DateTime @default(now())
+}
+
+/// Una regola commerciale che il sistema si e' dato da solo. Annullabile.
+model Regola {
+  id       String   @id @default(cuid())
+  testo    String
+  motivo   String
+  attiva   Boolean  @default(true)
+  /// Spenta da una persona: non va riproposta
+  annullata Boolean @default(false)
+  creataIl DateTime @default(now())
+}
+
+model Impostazione {
+  chiave String @id
+  valore String
+}

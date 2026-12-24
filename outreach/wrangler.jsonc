@@ -7,6 +7,7 @@
   // global_fetch_strictly_public: senza, le chiamate ad astragency.it/api
   // salterebbero il Worker del sito, essendo sullo stesso dominio.
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "ai": { "binding": "AI" },
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "astra-outreach" }],
   "routes": [{ "pattern": "outreach.astragency.it", "custom_domain": true }],
@@ -29,15 +30,20 @@
     // Interruttore generale: con "false" ogni invio e' solo simulato
     "INVIO_ATTIVO": "false",
     "INVII_MAX_GIORNO": "10",
-    "INVII_PER_GIRO": "1",
-    "RICERCA_ZONE": "ristoranti:Bari,pizzerie:Bari,parrucchieri:Bari,officine:Bari",
+    // Schede nuove al giorno, e quante al massimo in attesa in «Da inviare»
+    "BOZZE_AL_GIORNO": "10",
+    "BOZZE_IN_ATTESA_MAX": "15",
+    "RICERCA_CITTA": "Bari,Barletta,Andria,Trani,Altamura,Molfetta,Bitonto,Monopoli,Taranto,Brindisi,Lecce,Foggia",
     "MITTENTE_EMAIL": "proposte@proposte.astragency.it",
     "MITTENTE_NOME": "Astra Agency",
     "REPLY_TO": "info@astragency.it",
+    "IMAP_HOST": "imaps.aruba.it",
+    "IMAP_PORT": "993",
+    "IMAP_USER": "info@astragency.it",
     "AZIENDA_RAGIONE_SOCIALE": "Astra Agency",
     "URL_DISISCRIZIONE": "https://astragency.it/api/disiscrizione",
     "URL_API_SITO": "https://astragency.it/api"
   },
-  // Ogni mezz'ora, lun-ven, 7-16 UTC (8-17 in Italia d'inverno, 9-18 d'estate)
-  "triggers": { "crons": ["*/30 7-16 * * MON-FRI"] }
+  // Il secondo legge le risposte ogni dieci minuti. Il primo: ogni mezz'ora, tutti i giorni, 7-16 UTC (8-17 in Italia d'inverno, 9-18 d'estate)
+  "triggers": { "crons": ["*/30 7-16 * * *", "*/10 * * * *"] }
 }

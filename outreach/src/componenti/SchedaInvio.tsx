@@ -2,7 +2,8 @@
 
 import { useActionState } from 'react';
 import Link from 'next/link';
-import { approvaEInvia, rifiutaBozza } from '@/app/azioni';
+import { RigheConLink } from './RigheConLink';
+import { approvaEInvia, rifiutaBozza, scartaAzienda } from '@/app/azioni';
 
 type Risultato = { ok?: boolean; simulato?: boolean; errore?: string } | null;
 
@@ -64,7 +65,7 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
           </div>
         </div>
         {d.sitoEsiste === false ? (
-          <span className="targhetta allarme">nessun sito</span>
+          <span className="targhetta allarme">sito non trovato</span>
         ) : d.punteggio != null ? (
           <span
             className="targhetta"
@@ -85,9 +86,9 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
       )}
 
       <section className="blocco">
-        <h3>Com&apos;è il sito</h3>
-        {d.riassuntoSito && <p>{d.riassuntoSito}</p>}
-        {d.urlSito && (
+        <h3>Cosa ha e cosa non ha</h3>
+        {d.riassuntoSito && <RigheConLink testo={d.riassuntoSito} />}
+        {d.urlSito && !d.riassuntoSito?.includes(d.urlSito) && (
           <p>
             <a href={d.urlSito} target="_blank" rel="noreferrer noopener" className="collegamento">
               {d.urlSito}
@@ -155,9 +156,16 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
 
       <form action={rifiutaBozza} className="riga-rifiuto">
         <input type="hidden" name="id" value={d.bozzaId} />
-        <input name="motivo" placeholder="Perché non va bene" aria-label="Motivo del rifiuto" />
+        <input name="motivo" placeholder="Cosa cambieresti" aria-label="Cosa cambieresti" />
         <button className="btn rosso piccolo" type="submit">
-          Scarta e riscrivi
+          Riscrivi
+        </button>
+      </form>
+
+      <form action={scartaAzienda} style={{ marginTop: 8 }}>
+        <input type="hidden" name="leadId" value={d.leadId} />
+        <button className="btn rosso piccolo" type="submit">
+          Non mi interessa, non propormela più
         </button>
       </form>
     </div>

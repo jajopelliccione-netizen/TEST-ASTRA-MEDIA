@@ -1,150 +1,100 @@
 /**
- * Il ciclo automatico: cerca, scrive e manda senza che nessuno clicchi niente.
+ * Il lavoro di ogni giorno: cerca attivita' nuove, ne prepara la scheda e la
+ * bozza, e le mette in «Da inviare». NON MANDA NIENTE: l'email parte solo
+ * quando una persona preme «Invia email».
  *
- * E' l'unico punto in cui un'email puo' partire senza che una persona l'abbia
- * letta, quindi ha un interruttore suo, separato da INVIO_ATTIVO:
- *
- *   AUTOMATICO_ATTIVO  il giro parte da solo, senza approvazione
- *   INVIO_ATTIVO       le email escono davvero (spento = simulazione)
- *
- * Tocca SOLO i lead trovati da lui (fonte OSM): quelli inseriti a mano restano
- * nella coda di approvazione. Disiscrizioni, tetto giornaliero e requisiti di
- * legge li controlla inviaEmail, come per il tasto della dashboard.
- *
- * Ogni giro fa poco e si ferma: il ritmo lo da' il
- * lavoro pianificato.
+ * Ogni giro fa poco e si ferma; il ritmo lo da' il lavoro pianificato.
  */
 
 import { db } from '@/lib/db';
-import { generaEmailDaOsm } from './email';
-import { inviaEmail } from './invio';
-import { cerca, salva, SETTORI_OSM } from './ricerca';
+import { andamento, convenienza, impara } from './impara';
+import { ricordaArchivio } from './memoria';
+import { preparaScheda } from './prepara';
+import { cerca, salva } from './ricerca';
 
-/** Ogni quanto ripassare sulla stessa zona: la mappa cambia lentamente. */
+/** Ogni quanto ripassare sulla stessa citta': la mappa cambia lentamente. */
 const GIORNI_FRA_RICERCHE = 30;
+const PER_GIRO = 2;
 
-type Zona = { settore: string; citta: string };
+const numero = (nome: string, difetto: number) => Number(process.env[nome]) || difetto;
 
-/** RICERCA_ZONE="parrucchieri:Corato,ristoranti:Bari" */
-export function zoneDaCercare(): Zona[] {
-  return (process.env.RICERCA_ZONE ?? '')
-    .split(',')
-    .map((pezzo) => pezzo.split(':').map((s) => s.trim()))
-    .filter(([settore, citta]) => Boolean(citta) && Object.hasOwn(SETTORI_OSM, settore))
-    .map(([settore, citta]) => ({ settore, citta }));
-}
-
-const nomeZona = (z: Zona) => `${z.settore}:${z.citta}`;
-
-/** La prima zona non cercata di recente, o null. */
-async function prossimaZona(): Promise<Zona | null> {
-  const limite = new Date(Date.now() - GIORNI_FRA_RICERCHE * 86_400_000);
-  for (const zona of zoneDaCercare()) {
-    const fatta = await db.eventoLog.findFirst({
-      where: { tipo: 'RICERCA', dettaglio: { startsWith: `${nomeZona(zona)} ` }, creatoIl: { gte: limite } },
-    });
-    if (!fatta) return zona;
-  }
-  return null;
+/** La prima citta' di RICERCA_CITTA non ancora esaurita, o null. */
+async function prossimaCitta(): Promise<string | null> {
+  const citta = (process.env.RICERCA_CITTA ?? '').split(',').map((c) => c.trim()).filter(Boolean);
+  const fatte = await db.eventoLog.findMany({
+    where: { tipo: 'CITTA_FINITA', creatoIl: { gte: new Date(Date.now() - GIORNI_FRA_RICERCHE * 86_400_000) } },
+    select: { dettaglio: true },
+  });
+  return citta.find((c) => !fatte.some((f) => f.dettaglio === c)) ?? null;
 }
 
 export type Resoconto = {
-  eseguito: boolean;
-  motivo?: string;
   nuovi: number;
-  inviate: number;
-  simulate: number;
-  bloccate: string[];
+  bozze: number;
+  scartati: number;
+  motivo?: string;
 };
 
-export async function cicloAutomatico({ maxInvii = 1, budgetMs = 22_000 } = {}): Promise<Resoconto> {
-  const resoconto: Resoconto = { eseguito: false, nuovi: 0, inviate: 0, simulate: 0, bloccate: [] };
-  if (String(process.env.AUTOMATICO_ATTIVO).toLowerCase() !== 'true') {
-    resoconto.motivo = 'AUTOMATICO_ATTIVO non è "true".';
-    return resoconto;
-  }
-  resoconto.eseguito = true;
+export async function cicloAutomatico({ budgetMs = 22_000 } = {}): Promise<Resoconto> {
+  const r: Resoconto = { nuovi: 0, bozze: 0, scartati: 0 };
+  if (String(process.env.AUTOMATICO_ATTIVO).toLowerCase() !== 'true')
+    return { ...r, motivo: 'AUTOMATICO_ATTIVO non è "true".' };
   const scadenza = Date.now() + budgetMs;
+  await ricordaArchivio();
+  await impara();
 
-  // ── 1. Cercare, solo a coda vuota e una zona per giro ────────────────────
-  const inCoda = { fonte: 'OSM', email: { not: null }, stato: { in: ['NUOVO', 'BOZZA_PRONTA'] } };
-  if ((await db.lead.count({ where: inCoda })) === 0) {
-    const zona = await prossimaZona();
-    if (!zona) resoconto.motivo = 'Coda vuota e nessuna zona nuova: aggiungi città a RICERCA_ZONE.';
-    else {
-      try {
-        const trovati = await cerca(zona.settore, zona.citta, scadenza);
-        const conti = await salva(trovati.lead);
-        resoconto.nuovi = conti.salvati;
-        await db.eventoLog.create({
-          data: {
-            tipo: 'RICERCA',
-            dettaglio: `${nomeZona(zona)} — ${trovati.conEmail} con email, ${conti.salvati} nuovi, ${conti.giaPresenti} già noti, ${conti.esclusi} esclusi`,
-          },
-        });
-      } catch (e) {
-        resoconto.motivo = `Ricerca ${nomeZona(zona)} fallita, si riprova al prossimo giro: ${e instanceof Error ? e.message : e}`;
-        await db.eventoLog.create({ data: { tipo: 'RICERCA_FALLITA', dettaglio: resoconto.motivo } });
-      }
+  const inizioGiorno = new Date();
+  inizioGiorno.setHours(0, 0, 0, 0);
+  const [inAttesa, diOggi] = await Promise.all([
+    db.bozzaEmail.count({ where: { stato: 'DA_APPROVARE' } }),
+    db.bozzaEmail.count({ where: { modelloLlm: 'scheda', versione: 1, creataIl: { gte: inizioGiorno } } }),
+  ]);
+  if (inAttesa >= numero('BOZZE_IN_ATTESA_MAX', 15))
+    return { ...r, motivo: `Ci sono già ${inAttesa} email in «Da inviare»: aspetto che le guardi.` };
+  const mancano = numero('BOZZE_AL_GIORNO', 10) - diOggi;
+  if (mancano <= 0) return { ...r, motivo: 'Le bozze di oggi sono già pronte.' };
+
+  // ── 1. Cercare, solo quando non c'e' piu' nessuno da esaminare ───────────
+  const daEsaminare = { fonte: 'OSM', stato: 'NUOVO' };
+  if ((await db.lead.count({ where: daEsaminare })) === 0) {
+    const citta = await prossimaCitta();
+    if (!citta) return { ...r, motivo: 'Città finite: aggiungine a RICERCA_CITTA.' };
+    try {
+      const { salvati, restano } = await salva(await cerca(citta, scadenza));
+      r.nuovi = salvati;
+      await db.eventoLog.create({
+        data: { tipo: 'RICERCA', dettaglio: `${citta}: ${salvati} nuovi, ${restano} per la prossima volta` },
+      });
+      if (!restano) await db.eventoLog.create({ data: { tipo: 'CITTA_FINITA', dettaglio: citta } });
+    } catch (e) {
+      r.motivo = `Ricerca a ${citta} fallita, si riprova al prossimo giro: ${e instanceof Error ? e.message : e}`;
+      await db.eventoLog.create({ data: { tipo: 'RICERCA_FALLITA', dettaglio: r.motivo } });
+      return r;
     }
   }
 
-  // ── 2. Scrivere e mandare ────────────────────────────────────────────────
-  const lead = await db.lead.findMany({ where: inCoda, orderBy: { creatoIl: 'asc' }, take: maxInvii + 5 });
-
+  // ── 2. Esaminare e preparare ─────────────────────────────────────────────
+  // Prima i settori che rispondono meglio, e a parita' chi non ha un sito
+  const come = new Map((await andamento()).map((a) => [a.settore, a]));
+  const voto = (l: { settore: string; sitoUrl: string | null }) =>
+    convenienza(come.get(l.settore)) + (l.sitoUrl ? 0 : 0.05);
+  const lead = (await db.lead.findMany({ where: daEsaminare, orderBy: { creatoIl: 'asc' }, take: 60 }))
+    .sort((a, b) => voto(b) - voto(a))
+    .slice(0, 4);
   for (const l of lead) {
-    if (resoconto.inviate + resoconto.simulate >= maxInvii || Date.now() > scadenza) break;
-
-    // Prenotazione atomica: se due giri si sovrappongono, solo uno prende il
-    // lead. Se il programma cade a meta' il lead resta APPROVATA e non viene
-    // ripreso: meglio un'email mancata che due alla stessa persona.
-    const preso = await db.lead.updateMany({ where: { id: l.id, ...inCoda }, data: { stato: 'APPROVATA' } });
+    if (r.bozze >= Math.min(PER_GIRO, mancano) || Date.now() > scadenza) break;
+    // Prenotazione atomica: due giri sovrapposti non preparano lo stesso lead
+    const preso = await db.lead.updateMany({ where: { id: l.id, stato: 'NUOVO' }, data: { stato: 'ANALIZZATO' } });
     if (preso.count !== 1) continue;
-
-    const email = await generaEmailDaOsm(l);
-    await db.bozzaEmail.updateMany({ where: { leadId: l.id, stato: 'DA_APPROVARE' }, data: { stato: 'SOSTITUITA' } });
-    const bozza = await db.bozzaEmail.create({
-      data: {
-        leadId: l.id,
-        versione: (await db.bozzaEmail.count({ where: { leadId: l.id } })) + 1,
-        oggetto: email.oggetto,
-        corpo: email.corpo,
-        modelloLlm: email.modello,
-        stato: 'APPROVATA',
-        decisaIl: new Date(),
-      },
-    });
-
-    const esito = await inviaEmail({
-      leadId: l.id,
-      bozzaId: bozza.id,
-      destinatario: l.email!,
-      oggetto: email.oggetto,
-      corpo: email.corpo,
-    });
-
-    if (esito.ok) {
-      if (esito.simulato) resoconto.simulate++;
-      else resoconto.inviate++;
-      continue;
+    try {
+      const { stato } = await preparaScheda(l);
+      if (stato === 'BOZZA_PRONTA') r.bozze++;
+      else r.scartati++;
+    } catch (e) {
+      await db.eventoLog.create({
+        data: { leadId: l.id, tipo: 'SCHEDA_FALLITA', dettaglio: e instanceof Error ? e.message : String(e) },
+      });
     }
-
-    // Non partita. Chi si e' disiscritto esce dalla coda; gli altri ci tornano.
-    resoconto.bloccate.push(esito.motivo);
-    await db.bozzaEmail.delete({ where: { id: bozza.id } });
-    const escluso = await db.soppressione.findUnique({ where: { email: l.email!.toLowerCase() } });
-    await db.lead.update({ where: { id: l.id }, data: { stato: escluso ? 'NON_CONTATTABILE' : 'NUOVO' } });
-    // Tetto raggiunto o configurazione mancante valgono per tutti: inutile insistere
-    if (!escluso) break;
   }
-
-  if (resoconto.nuovi || resoconto.inviate || resoconto.simulate || resoconto.bloccate.length)
-    await db.eventoLog.create({
-      data: {
-        tipo: 'CICLO_AUTOMATICO',
-        dettaglio: `${resoconto.nuovi} nuovi, ${resoconto.inviate} inviate, ${resoconto.simulate} simulate. ${resoconto.bloccate.join(' ')}`.slice(0, 1000),
-      },
-    });
-
-  return resoconto;
+  return r;
 }

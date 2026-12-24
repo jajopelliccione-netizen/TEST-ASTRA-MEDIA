@@ -1,20 +1,34 @@
 /**
- * Punto d'ingresso su Cloudflare: la dashboard (generata da OpenNext) piu' il
- * lavoro pianificato, che chiama /api/ciclo senza passare dalla rete.
+ * Punto d'ingresso su Cloudflare: la dashboard (generata da OpenNext) piu' i
+ * lavori pianificati, che chiamano le rotte interne senza passare dalla rete.
  */
 import app from './.open-next/worker.js';
+import { leggiPosta } from './posta.js';
+
+const OGNI_DIECI_MINUTI = '*/10 * * * *';
 
 export default {
   fetch: app.fetch,
-  async scheduled(_evento, env, ctx) {
-    const risposta = await app.fetch(
-      new Request('https://interno/api/ciclo', {
-        method: 'POST',
-        headers: { authorization: `Bearer ${env.CRON_SEGRETO}` },
-      }),
-      env,
-      ctx,
+  async scheduled(evento, env, ctx) {
+    const chiama = async (rotta, corpo) => {
+      const r = await app.fetch(
+        new Request(`https://interno${rotta}`, {
+          method: 'POST',
+          headers: { authorization: `Bearer ${env.CRON_SEGRETO}` },
+          body: corpo,
+        }),
+        env,
+        ctx,
+      );
+      const testo = await r.text();
+      console.log(rotta, r.status, testo);
+      if (!r.ok) throw new Error(`${rotta}: ${r.status}`);
+    };
+
+    if (evento.cron !== OGNI_DIECI_MINUTI) return chiama('/api/ciclo');
+    const esito = await leggiPosta(env, (grezza) =>
+      chiama('/api/posta', Uint8Array.from(grezza, (c) => c.charCodeAt(0))),
     );
-    console.log('ciclo', risposta.status, await risposta.text());
+    console.log('posta:', esito);
   },
 };

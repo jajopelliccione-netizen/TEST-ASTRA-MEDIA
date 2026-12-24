@@ -19,6 +19,8 @@ export type EsitoAnalisi = {
   titoloSito: string | null;
   riassuntoAttivita: string;
   riassuntoSito: string;
+  /** HTML della home, se il sito ha risposto: serve a cercarci i contatti */
+  html?: string;
 };
 
 export type DatiLead = {
@@ -31,7 +33,9 @@ export type DatiLead = {
 const TIMEOUT_MS = 12000;
 
 /** Prova https://, poi http://, poi con www. Restituisce la prima che risponde. */
-async function trovaSito(url: string): Promise<{ risposta: Response; url: string } | null> {
+export async function trovaSito(
+  url: string,
+): Promise<{ risposta: Response; url: string; tempoMs: number } | null> {
   const pulito = url.replace(/^https?:\/\//, '').replace(/\/+$/, '');
   const candidati = [
     `https://${pulito}`,
@@ -43,15 +47,16 @@ async function trovaSito(url: string): Promise<{ risposta: Response; url: string
 
   for (const u of unici) {
     try {
+      const inizio = Date.now();
       const controllo = new AbortController();
       const timer = setTimeout(() => controllo.abort(), TIMEOUT_MS);
       const risposta = await fetch(u, {
         redirect: 'follow',
         signal: controllo.signal,
-        headers: { 'User-Agent': 'AstraAgency-SiteCheck/1.0 (+https://astragency.it)' },
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SiteCheck/1.0)' },
       });
       clearTimeout(timer);
-      if (risposta.ok) return { risposta, url: risposta.url || u };
+      if (risposta.ok) return { risposta, url: risposta.url || u, tempoMs: Date.now() - inizio };
     } catch {
       // host inesistente, certificato rotto, timeout: provo il prossimo
     }
@@ -135,9 +140,7 @@ export async function analizzaSito(lead: DatiLead): Promise<EsitoAnalisi> {
     return { ...base, riassuntoAttivita: riassumiAttivita(lead, null, null), riassuntoSito: riassumiSito(base) };
   }
 
-  const inizio = Date.now();
   const trovato = await trovaSito(lead.sitoUrl);
-  const tempoMs = Date.now() - inizio;
 
   if (!trovato) {
     const base = {
@@ -157,7 +160,7 @@ export async function analizzaSito(lead: DatiLead): Promise<EsitoAnalisi> {
     return { ...base, riassuntoAttivita: riassumiAttivita(lead, null, null), riassuntoSito: riassumiSito(base) };
   }
 
-  const { risposta, url } = trovato;
+  const { risposta, url, tempoMs } = trovato;
   const html = await risposta.text();
   const pesoKb = Math.round(new TextEncoder().encode(html).length / 1024);
   const httpsOk = url.startsWith('https://');
@@ -210,6 +213,7 @@ export async function analizzaSito(lead: DatiLead): Promise<EsitoAnalisi> {
 
   return {
     ...base,
+    html,
     riassuntoAttivita: riassumiAttivita(lead, html, titolo),
     riassuntoSito: riassumiSito(base),
   };

@@ -11,9 +11,9 @@ export async function middleware(request: NextRequest) {
 
   if (percorso.startsWith('/accedi')) return NextResponse.next();
 
-  // Il ciclo automatico e' chiamato da un lavoro pianificato, che non ha un
-  // cookie di sessione: si difende da solo con CRON_SEGRETO (vedi la rotta).
-  if (percorso === '/api/ciclo') return NextResponse.next();
+  // Queste rotte le chiamano i lavori pianificati, che non hanno un cookie di
+  // sessione: si difendono da sole con CRON_SEGRETO.
+  if (percorso === '/api/ciclo' || percorso === '/api/posta') return NextResponse.next();
 
   if (await sessioneValida(request.cookies.get(NOME_COOKIE)?.value)) {
     return NextResponse.next();

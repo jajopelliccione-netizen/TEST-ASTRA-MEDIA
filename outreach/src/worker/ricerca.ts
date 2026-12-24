@@ -6,9 +6,8 @@
  * nessuno vieta di usarla, mentre raschiare Google Maps o Pagine Gialle
  * violerebbe i loro termini e prima o poi si paga.
  *
- * Si tengono solo le attivita' con un'email pubblicata: misurato su Bari, sei
- * settori, sono 12 su 390 senza sito indicato (3%). Delle altre non si salva
- * niente, perche' non potremmo usarle e sarebbero dati raccolti per nulla.
+ * Si tengono solo le attivita' con un'email o un sito (da cui leggere
+ * l'email): a Bari, su sei settori, sono circa 100 su 480.
  *
  * ATTENZIONE: "su OpenStreetMap non e' indicato un sito" NON vuol dire "non ha
  * un sito". E' un indizio, e l'email deve dire solo quello che sappiamo.
@@ -19,6 +18,7 @@
  */
 
 import { db } from '@/lib/db';
+import { maiViste, ricorda } from './memoria';
 
 // ── Interrogazione di Overpass ─────────────────────────────────────────────
 
@@ -82,25 +82,31 @@ type ElementoOsm = {
 
 // ── Settori ────────────────────────────────────────────────────────────────
 
-/**
- * Per ogni settore, i tag con cui OpenStreetMap descrive quelle attivita'.
- * Sono scelti fra quelli davvero usati in Italia: "shop=hairdresser" per i
- * parrucchieri, non "shop=barber", che da noi e' raro.
- */
-export const SETTORI_OSM: Record<string, { etichetta: string; tag: string[] }> = {
-  parrucchieri: { etichetta: 'Parrucchieri', tag: ['shop=hairdresser'] },
-  estetica: { etichetta: 'Centri estetici', tag: ['shop=beauty'] },
-  ristoranti: { etichetta: 'Ristoranti', tag: ['amenity=restaurant'] },
-  pizzerie: { etichetta: 'Pizzerie', tag: ['cuisine=pizza'] },
-  bar: { etichetta: 'Bar e caffetterie', tag: ['amenity=cafe', 'amenity=bar'] },
-  dentisti: { etichetta: 'Dentisti', tag: ['amenity=dentist', 'healthcare=dentist'] },
-  officine: { etichetta: 'Officine e gommisti', tag: ['shop=car_repair', 'shop=tyres'] },
-  palestre: { etichetta: 'Palestre', tag: ['leisure=fitness_centre'] },
-  hotel: { etichetta: 'Hotel e B&B', tag: ['tourism=hotel', 'tourism=guest_house'] },
-  avvocati: { etichetta: 'Studi legali', tag: ['office=lawyer'] },
-  immobiliari: { etichetta: 'Agenzie immobiliari', tag: ['office=estate_agent'] },
-  fiorai: { etichetta: 'Fiorai', tag: ['shop=florist'] },
+/** Per ogni settore, come lo chiamiamo e i tag con cui la mappa lo descrive. */
+export const SETTORI_OSM: Record<string, { singolare: string; tag: string[] }> = {
+  // Le pizzerie prima dei ristoranti: molte hanno tutti e due i tag
+  pizzerie: { singolare: 'una pizzeria', tag: ['cuisine=pizza'] },
+  ristoranti: { singolare: 'un ristorante', tag: ['amenity=restaurant'] },
+  parrucchieri: { singolare: 'un salone di parrucchiere', tag: ['shop=hairdresser'] },
+  estetica: { singolare: 'un centro estetico', tag: ['shop=beauty'] },
+  bar: { singolare: 'un bar', tag: ['amenity=cafe', 'amenity=bar'] },
+  dentisti: { singolare: 'uno studio dentistico', tag: ['amenity=dentist', 'healthcare=dentist'] },
+  officine: { singolare: "un'officina", tag: ['shop=car_repair', 'shop=tyres'] },
+  palestre: { singolare: 'una palestra', tag: ['leisure=fitness_centre'] },
+  hotel: { singolare: 'una struttura ricettiva', tag: ['tourism=hotel', 'tourism=guest_house'] },
+  avvocati: { singolare: 'uno studio legale', tag: ['office=lawyer'] },
+  immobiliari: { singolare: "un'agenzia immobiliare", tag: ['office=estate_agent'] },
+  fiorai: { singolare: 'un fioraio', tag: ['shop=florist'] },
 };
+
+function settoreDi(tags: Record<string, string>): string | null {
+  for (const [settore, { tag }] of Object.entries(SETTORI_OSM))
+    for (const t of tag) {
+      const [chiave, valore] = t.split('=');
+      if (tags[chiave]?.split(';').includes(valore)) return settore;
+    }
+  return null;
+}
 
 // ── Dove cercare ───────────────────────────────────────────────────────────
 
@@ -144,14 +150,19 @@ const TAG_SITO = ['website', 'contact:website', 'url', 'website:official'];
 const TAG_EMAIL = ['email', 'contact:email'];
 const TAG_TELEFONO = ['phone', 'contact:phone', 'contact:mobile', 'mobile'];
 
-/**
- * Caselle generiche. Un'email su un dominio proprio (info@nomeattivita.it) fa
- * pensare che un sito ci sia, quindi quelle attivita' non si contattano.
- */
-const CASELLE_GENERICHE =
-  /@(gmail|googlemail|libero|hotmail|yahoo|ymail|outlook|live|msn|virgilio|tiscali|tiscalinet|alice|tin|icloud|me|inwind|iol|email|fastwebnet)\.(com|it|net)$/i;
+/** Indirizzi che la mappa mette nel campo "sito" ma che un sito proprio non sono. */
+const NON_E_UN_SITO =
+  /(^|\.)(facebook\.com|fb\.com|instagram\.com|linktr\.ee|paginegialle\.it|tripadvisor\.\w+|thefork\.\w+|justeat\.it|booking\.com|google\.\w+|goo\.gl|pointservice\.net|business\.site)$/i;
 
-const EMAIL_VALIDA = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
+function nomeHost(url: string): string {
+  try {
+    return new URL(/^https?:/i.test(url) ? url : `https://${url}`).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+export const EMAIL_VALIDA = /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i;
 
 function primoTag(tags: Record<string, string>, chiavi: string[]): string | null {
   for (const k of chiavi) {
@@ -185,19 +196,51 @@ export type LeadTrovato = {
   citta: string;
   provincia: string | null;
   telefono: string | null;
-  email: string;
+  email: string | null;
+  sitoUrl: string | null;
   fonteUrl: string;
   tipoSoggetto: 'SOCIETA' | 'DITTA_INDIVIDUALE' | 'SCONOSCIUTO';
+  /** Quello che la mappa sa in piu', una cosa per riga ("Facebook: https://…") */
+  note: string | null;
 };
 
-/** Il lead, oppure null se manca qualcosa o se un sito c'e' (o e' probabile). */
-export function daElemento(el: ElementoOsm, settore: string, cittaCercata: string): LeadTrovato | null {
+const GIORNI: Record<string, string> = {
+  Mo: 'lun', Tu: 'mar', We: 'mer', Th: 'gio', Fr: 'ven', Sa: 'sab', Su: 'dom', PH: 'festivi', off: 'chiuso',
+};
+const orariInItaliano = (o?: string) => o?.replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH|off)\b/g, (g) => GIORNI[g]);
+
+function cosaSaLaMappa(tags: Record<string, string>, indirizzo: string | null): string | null {
+  const social = (nome: 'facebook' | 'instagram') => {
+    const v = tags[`contact:${nome}`] || tags[nome] || '';
+    if (nomeHost(v).includes(`${nome}.com`)) return v.startsWith('http') ? v : `https://${v}`;
+    if (/^@?[\w.]{3,}$/.test(v)) return `https://www.${nome}.com/${v.replace('@', '')}`;
+    return indirizzo && nomeHost(indirizzo).endsWith(`${nome}.com`) ? indirizzo : null;
+  };
+  const via = [tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' ');
+  const righe = [
+    ['Instagram', social('instagram')],
+    ['Facebook', social('facebook')],
+    ['Indirizzo', via],
+    ['Orari', orariInItaliano(tags.opening_hours)],
+    ['Tavoli all’aperto', tags.outdoor_seating === 'yes' ? 'sì' : null],
+    ['Asporto', tags.takeaway === 'yes' ? 'sì' : null],
+    ['Consegna a domicilio', tags.delivery === 'yes' ? 'sì' : null],
+  ];
+  return righe.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n') || null;
+}
+
+/** Il lead, oppure null se non c'e' modo di arrivare a un'email. */
+export function daElemento(el: ElementoOsm, cittaCercata: string): LeadTrovato | null {
   const tags = el.tags ?? {};
   const nome = tags.name?.trim();
-  const email = primoTag(tags, TAG_EMAIL)?.toLowerCase();
+  const settore = settoreDi(tags);
+  const grezza = primoTag(tags, TAG_EMAIL)?.toLowerCase();
+  const email = grezza && EMAIL_VALIDA.test(grezza) ? grezza : null;
+  const indirizzo = primoTag(tags, TAG_SITO);
+  const host = indirizzo ? nomeHost(indirizzo) : '';
+  const sitoUrl = host && !NON_E_UN_SITO.test(host) ? indirizzo : null;
 
-  if (!nome || !email || !EMAIL_VALIDA.test(email)) return null;
-  if (primoTag(tags, TAG_SITO) || !CASELLE_GENERICHE.test(email)) return null;
+  if (!nome || !settore || (!email && !sitoUrl)) return null;
 
   return {
     ragioneSociale: nome,
@@ -206,66 +249,69 @@ export function daElemento(el: ElementoOsm, settore: string, cittaCercata: strin
     provincia: tags['addr:province']?.trim() || null,
     telefono: primoTag(tags, TAG_TELEFONO),
     email,
+    sitoUrl,
     fonteUrl: `https://www.openstreetmap.org/${el.type}/${el.id}`,
     tipoSoggetto: indovinaTipoSoggetto(nome),
+    note: cosaSaLaMappa(tags, indirizzo),
   };
 }
 
-export type EsitoRicerca = { conEmail: number; lead: LeadTrovato[] };
-
-/** Cerca senza scrivere sul database. */
-export async function cerca(settore: string, citta: string, scadenza = Date.now() + 60_000): Promise<EsitoRicerca> {
-  const def = SETTORI_OSM[settore];
-  if (!def) throw new Error(`Settore sconosciuto: «${settore}». Validi: ${Object.keys(SETTORI_OSM).join(', ')}`);
-
+/** Tutte le attivita' della citta', nei nostri settori, con un'email o un sito. */
+export async function cerca(citta: string, scadenza = Date.now() + 60_000): Promise<LeadTrovato[]> {
   const r = await riquadroDi(citta);
   const area = `(${r.sud},${r.ovest},${r.nord},${r.est})`;
-  // Il filtro sull'email lo fa il server: risposta piccola e veloce
-  const righe = def.tag.map((t) => {
+  // Una riga per chiave e campo: molto piu' leggera, per i server della mappa,
+  // di un'espressione su tutti i tag
+  const valori = new Map<string, string[]>();
+  for (const t of Object.values(SETTORI_OSM).flatMap(({ tag }) => tag)) {
     const [chiave, valore] = t.split('=');
-    return `  nwr["${chiave}"="${valore}"][~"^(contact:)?email$"~"@"]${area};`;
-  });
+    valori.set(chiave, [...(valori.get(chiave) ?? []), valore]);
+  }
+  const righe = [...valori].flatMap(([chiave, v]) =>
+    ['website', 'contact:website', 'email', 'contact:email'].map(
+      (campo) => `nwr["${chiave}"~"^(${v.join('|')})$"]["${campo}"]${area};`,
+    ),
+  );
   const elementi = await interrogaOverpass(
-    `[out:json][timeout:25];\n(\n${righe.join('\n')}\n);\nout tags;`,
+    `[out:json][timeout:25];(${righe.join('')});out tags;`,
     scadenza,
   );
 
-  const lead = elementi
-    .map((el) => daElemento(el, settore, citta))
-    .filter((l): l is LeadTrovato => l !== null);
-  return { conEmail: elementi.length, lead };
+  // Le catene hanno piu' sedi con lo stesso sito o la stessa email: ne basta una
+  const visti = new Set<string>();
+  const lead: LeadTrovato[] = [];
+  for (const el of elementi) {
+    const l = daElemento(el, citta);
+    if (!l) continue;
+    const chiavi = [l.email, l.sitoUrl && nomeHost(l.sitoUrl), `${l.ragioneSociale}|${l.citta}`].filter(
+      (k): k is string => Boolean(k),
+    );
+    if (chiavi.some((k) => visti.has(k))) continue;
+    chiavi.forEach((k) => visti.add(k));
+    lead.push(l);
+  }
+  // Prima chi non ha un sito: e' il cliente piu' probabile
+  return lead.sort((a, b) => Number(Boolean(a.sitoUrl)) - Number(Boolean(b.sitoUrl)));
 }
 
-/** Salva i lead nuovi, saltando i gia' noti e chi e' nella lista di esclusione. */
-export async function salva(lead: LeadTrovato[]) {
-  const conti = { salvati: 0, giaPresenti: 0, esclusi: 0 };
+/** Quanti se ne salvano per volta: il piano gratuito di D1 limita le query. */
+const MASSIMO_PER_VOLTA = 30;
 
-  for (const l of lead) {
-    if (await db.soppressione.findUnique({ where: { email: l.email } })) {
-      conti.esclusi++;
-      continue;
-    }
-    const esistente = await db.lead.findFirst({
-      where: {
-        OR: [
-          { email: l.email },
-          { ragioneSociale: l.ragioneSociale, citta: l.citta },
-        ],
-      },
-      select: { id: true },
-    });
-    if (esistente) {
-      conti.giaPresenti++;
-      continue;
-    }
-    await db.lead.create({
-      data: {
-        ...l,
-        fonte: 'OSM',
-        eventi: { create: { tipo: 'TROVATO', dettaglio: `Da OpenStreetMap: ${l.fonteUrl}` } },
-      },
-    });
-    conti.salvati++;
+/** Salva i lead mai visti. `restano` dice quanti ne avanzano per la prossima volta. */
+export async function salva(lead: LeadTrovato[]) {
+  const mai = await maiViste(lead);
+  const email = mai.map((l) => l.email).filter((e): e is string => Boolean(e));
+  const esclusi = new Set<string>();
+  for (let i = 0; i < email.length; i += 90)
+    (await db.soppressione.findMany({ where: { email: { in: email.slice(i, i + 90) } }, select: { email: true } })).forEach(
+      (s) => esclusi.add(s.email),
+    );
+
+  const nuovi = mai.filter((l) => !(l.email && esclusi.has(l.email)));
+  const ora = nuovi.slice(0, MASSIMO_PER_VOLTA);
+  if (ora.length) {
+    await db.lead.createMany({ data: ora.map((l) => ({ ...l, fonte: 'OSM' })) });
+    await ricorda(ora);
   }
-  return conti;
+  return { salvati: ora.length, restano: nuovi.length - ora.length };
 }

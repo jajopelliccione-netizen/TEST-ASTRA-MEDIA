@@ -49,7 +49,7 @@ outreach/
 │       ├── db.ts         client Prisma
 │       ├── tipi.ts       valori ammessi ed etichette (fonte di verità)
 │       └── util.ts       link WhatsApp, date, fasce orarie
-└── worker/               ricerca, analisi, invio, ciclo automatico (da fare: lettura risposte)
+└── worker/               ricerca, analisi, invio, ciclo quotidiano, risposte, apprendimento
 ```
 
 **Perché tutto in TypeScript invece di Python per i worker**: dashboard e
@@ -112,12 +112,12 @@ npm run prova:cloudflare   # nel motore vero di Cloudflare
 | # | Passo del flusso | Stato |
 |---|------------------|-------|
 | 1 | Ricerca lead | ✅ fatto su OpenStreetMap (`src/worker/ricerca.ts`) |
-| 1b | Ciclo automatico senza approvazione | ✅ fatto — spento da `AUTOMATICO_ATTIVO` |
+| 1b | Ricerca quotidiana con scheda e bozza | ✅ fatto — l'invio resta manuale |
 | 2 | Analisi del sito (esiste? quanto è messo male?) | ✅ fatto |
 | 3 | Generazione email su misura | ✅ fatto (LLM, con modello interno di riserva) |
 | 3b | Approvazione manuale prima dell'invio | ✅ fatto |
 | 4 | Invio con dominio dedicato, SPF/DKIM/DMARC | ✅ fatto — spento da `INVIO_ATTIVO` |
-| 5 | Lettura risposte e estrazione dati | da fare — la dashboard li mostra già |
+| 5 | Lettura risposte, replica suggerita, apprendimento | ✅ fatto — serve `IMAP_PASSWORD` |
 | 6 | Dashboard (anche da telefono) | ✅ fatto |
 | 7 | Conferma call via email + Meet | parziale: la call si fissa, l'email di conferma no |
 | 8 | Bottone WhatsApp dopo la risposta | ✅ fatto |
@@ -152,18 +152,24 @@ controllo va ripetuto anche al momento dell'invio, quando il worker esisterà.
 numero non è un cellulare italiano plausibile, così il bottone non compare
 invece di aprire una chat verso un numero inesistente.
 
-### Ciclo automatico
+### Lavori pianificati
 
-Il lavoro pianificato (`worker-cf.js`) chiama `/api/ciclo` ogni mezz'ora nei
-giorni feriali. Ogni giro cerca una zona di `RICERCA_ZONE` se la coda è vuota e
-manda `INVII_PER_GIRO` email. Tocca solo i lead trovati da lui: quelli inseriti
-a mano restano da approvare.
+Nessuno dei due manda email: si parte sempre da un tasto premuto da una persona.
 
-- **Resa bassa.** A Bari, su sei settori, 390 attività senza sito indicato e
-  solo 12 con un'email. Servono molte città.
-- **Overpass è spesso sovraccarico**: una ricerca può fallire più volte di fila,
-  il giro dopo riprova.
-- **Un lead simulato risulta "inviato"**: per le prove usa un database a parte.
+- **Ogni mezz'ora, 7-16 UTC** (`/api/ciclo`): cerca attività nelle città di
+  `RICERCA_CITTA`, guarda il sito, prepara scheda e bozza in «Da inviare». Fino a
+  `BOZZE_AL_GIORNO`, e si ferma con `BOZZE_IN_ATTESA_MAX` bozze in coda. Una volta
+  al giorno rilegge correzioni e reazioni e aggiorna le regole di «Imparato».
+- **Ogni dieci minuti** (`posta.js`): legge `IMAP_USER` in sola lettura e porta in
+  «Risposte» solo le email dei contatti a cui abbiamo scritto. Serve il segreto
+  `IMAP_PASSWORD`; senza, non fa niente.
+
+`Memoria` conserva solo impronte SHA-256 delle aziende già viste, così non tornano
+nemmeno dopo aver eliminato la scheda. Le bozze usano Workers AI (binding `AI`);
+se non risponde resta il testo di partenza.
+
+Dopo aver aggiunto una migrazione va eseguito l'SQL sul database **prima** di
+pubblicare: il deploy non lo fa.
 
 ### Consenso: da risolvere prima di accendere `INVIO_ATTIVO`
 

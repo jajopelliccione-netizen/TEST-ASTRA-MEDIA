@@ -22,7 +22,7 @@ export async function Nav() {
   try {
     [daApprovare, risposteAperte] = await Promise.all([
       db.bozzaEmail.count({ where: { stato: 'DA_APPROVARE' } }),
-      db.lead.count({ where: { stato: 'RISPOSTA' } }),
+      db.bozzaEmail.count({ where: { stato: 'RISPOSTA_PRONTA' } }),
     ]);
   } catch {
     /* nessun contatore, pazienza */
@@ -43,6 +43,9 @@ export async function Nav() {
       <Link href="/risposte" className="voce">
         Risposte
         {risposteAperte > 0 && <span className="pastiglia">{risposteAperte}</span>}
+      </Link>
+      <Link href="/imparato" className="voce">
+        Imparato
       </Link>
       <span className="nav-spazio" />
       <Link href="/lead/nuovo" className="btn piccolo principale">

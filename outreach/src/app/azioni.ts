@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import { STATI_LEAD, type StatoLead } from '@/lib/tipi';
 import { analizzaSito } from '@/worker/analisi';
+import { preparaScheda } from '@/worker/prepara';
+import { ricorda } from '@/worker/memoria';
 import { generaEmail } from '@/worker/email';
 import { inviaEmail } from '@/worker/invio';
 
@@ -18,7 +20,8 @@ async function registra(tipo: string, leadId?: string, dettaglio?: string) {
 }
 
 function testo(form: FormData, chiave: string): string {
-  return String(form.get(chiave) ?? '').trim();
+  // Il browser manda gli a capo come \r\n: qui diventano \n come nel resto
+  return String(form.get(chiave) ?? '').replace(/\r\n/g, '\n').trim();
 }
 function testoOpzionale(form: FormData, chiave: string): string | null {
   const v = testo(form, chiave);
@@ -64,6 +67,7 @@ export async function creaLead(_precedente: unknown, form: FormData) {
     },
   });
 
+  await ricorda([lead]);
   await registra('LEAD_CREATO', lead.id, `inserito a mano: ${ragioneSociale}`);
   revalidatePath('/');
   redirect(`/lead/${lead.id}`);
@@ -86,6 +90,10 @@ export async function eliminaLead(form: FormData) {
   if (!id) return;
   // Cancellazione vera, non logica: e' quello che il GDPR chiama diritto
   // all'oblio, e le relazioni sono tutte in cascata.
+  const lead = await db.lead.findUnique({ where: { id } });
+  if (!lead) return;
+  // Resta solo un'impronta illeggibile, per non riproporre la stessa azienda
+  await ricorda([lead]);
   await db.lead.delete({ where: { id } });
   revalidatePath('/');
   redirect('/');
@@ -104,6 +112,14 @@ export async function preparaLead(form: FormData) {
 
   const lead = await db.lead.findUnique({ where: { id } });
   if (!lead) return;
+
+  if (lead.fonte === 'OSM') {
+    await preparaScheda(lead);
+    revalidatePath('/');
+    revalidatePath('/approvazioni');
+    revalidatePath(`/lead/${id}`);
+    return;
+  }
 
   const esito = await analizzaSito({
     ragioneSociale: lead.ragioneSociale,
@@ -164,6 +180,8 @@ export async function preparaLead(form: FormData) {
   revalidatePath(`/lead/${id}`);
 }
 
+const uguale = (s: string) => s.replace(/\s+/g, ' ').trim();
+
 /** Approva e consegna in un gesto solo: e' il tasto "Invia" della dashboard. */
 export async function approvaEInvia(form: FormData) {
   const id = testo(form, 'id');
@@ -176,12 +194,19 @@ export async function approvaEInvia(form: FormData) {
   const oggetto = testo(form, 'oggetto') || bozza.oggetto;
   const corpo = testo(form, 'corpo') || bozza.corpo;
 
+  const eRisposta = bozza.stato === 'RISPOSTA_PRONTA';
+  if (!eRisposta && bozza.stato !== 'DA_APPROVARE') return { errore: 'Questa bozza non è più valida: ricarica la pagina.' };
+  const ultima = eRisposta
+    ? await db.messaggio.findFirst({ where: { leadId: bozza.leadId, direzione: 'ENTRATA' }, orderBy: { dataIl: 'desc' } })
+    : null;
+
   const esito = await inviaEmail({
     leadId: bozza.leadId,
     bozzaId: bozza.id,
-    destinatario: bozza.lead.email ?? '',
+    destinatario: ultima?.mittente || bozza.lead.email || '',
     oggetto,
     corpo,
+    ...(eRisposta ? { rispostaA: ultima?.messageId ?? null } : {}),
   });
 
   if (!esito.ok) {
@@ -195,7 +220,14 @@ export async function approvaEInvia(form: FormData) {
     data: { oggetto, corpo, stato: 'APPROVATA', decisaIl: new Date() },
   });
 
+  // Quello che la persona ha cambiato e' la lezione piu' preziosa
+  if (uguale(corpo) !== uguale(bozza.corpo))
+    await db.correzione.create({
+      data: { tipo: eRisposta ? 'RISPOSTA' : 'PRIMA_EMAIL', settore: bozza.lead.settore, prima: bozza.corpo, dopo: corpo },
+    });
+
   revalidatePath('/approvazioni');
+  revalidatePath('/risposte');
   revalidatePath('/');
   revalidatePath(`/lead/${bozza.leadId}`);
   return { ok: true, simulato: esito.simulato };
@@ -230,7 +262,7 @@ export async function rifiutaBozza(form: FormData) {
   const id = testo(form, 'id');
   if (!id) return;
 
-  const bozza = await db.bozzaEmail.findUnique({ where: { id } });
+  const bozza = await db.bozzaEmail.findUnique({ where: { id }, include: { lead: true } });
   if (!bozza) return;
 
   await db.bozzaEmail.update({
@@ -243,7 +275,15 @@ export async function rifiutaBozza(form: FormData) {
   });
   // Torna indietro di un passo: il lead resta analizzato, serve una bozza nuova
   await db.lead.update({ where: { id: bozza.leadId }, data: { stato: 'ANALIZZATO' } });
-  await registra('BOZZA_RIFIUTATA', bozza.leadId, testo(form, 'motivo'));
+  const motivo = testo(form, 'motivo');
+  await registra('BOZZA_RIFIUTATA', bozza.leadId, motivo);
+
+  // Il motivo vale come correzione, e la bozza si riscrive subito
+  if (motivo)
+    await db.correzione.create({
+      data: { tipo: 'PRIMA_EMAIL', settore: bozza.lead.settore, prima: bozza.corpo, dopo: `Indicazione del titolare: ${motivo}` },
+    });
+  if (bozza.lead.fonte === 'OSM') await preparaScheda(bozza.lead, motivo);
 
   revalidatePath('/approvazioni');
   revalidatePath('/');
@@ -276,6 +316,29 @@ export async function fissaCall(form: FormData) {
   revalidatePath(`/lead/${leadId}`);
 }
 
+/** «Non mi interessa»: esce dall'elenco e non viene mai piu' riproposta. */
+export async function scartaAzienda(form: FormData) {
+  const lead = await db.lead.findUnique({ where: { id: testo(form, 'leadId') } });
+  if (!lead) return;
+  await ricorda([lead]);
+  await db.bozzaEmail.updateMany({
+    where: { leadId: lead.id, stato: { in: ['DA_APPROVARE', 'RISPOSTA_PRONTA'] } },
+    data: { stato: 'RIFIUTATA', decisaIl: new Date() },
+  });
+  await db.lead.update({ where: { id: lead.id }, data: { stato: 'SCARTATO' } });
+  await registra('SCARTATO_A_MANO', lead.id);
+  revalidatePath('/');
+  revalidatePath('/approvazioni');
+  revalidatePath(`/lead/${lead.id}`);
+}
+
+/** Spegne o riaccende una regola che il sistema si e' dato da solo. */
+export async function cambiaRegola(form: FormData) {
+  const attiva = testo(form, 'attiva') === 'si';
+  await db.regola.updateMany({ where: { id: testo(form, 'id') }, data: { attiva, annullata: !attiva } });
+  revalidatePath('/imparato');
+}
+
 // ── Esclusioni ──────────────────────────────────────────────────────────
 
 export async function escludiContatto(form: FormData) {
@@ -291,6 +354,10 @@ export async function escludiContatto(form: FormData) {
 
   // Qualunque lead con quell'indirizzo smette di essere contattabile
   await db.lead.updateMany({ where: { email }, data: { stato: 'NON_CONTATTABILE' } });
+  await db.bozzaEmail.updateMany({
+    where: { lead: { email }, stato: { in: ['DA_APPROVARE', 'RISPOSTA_PRONTA'] } },
+    data: { stato: 'RIFIUTATA', decisaIl: new Date() },
+  });
   await registra('CONTATTO_ESCLUSO', undefined, `${email} (${motivo})`);
 
   revalidatePath('/');

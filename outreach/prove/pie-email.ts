@@ -4,15 +4,15 @@ process.env.URL_DISISCRIZIONE = 'https://astragency.it/api/disiscrizione';
 process.env.UNSUBSCRIBE_SECRET = 'segreto-di-prova';
 
 import { SETTORI_OSM } from '../src/worker/ricerca';
-import { generaEmailDaOsm, cosaMancaPerLegge } from '../src/worker/email';
+import { componiEmail, piePagina, cosaMancaPerLegge } from '../src/worker/email';
 import { emailDaToken, linkDisiscrizione } from '../src/worker/disiscrizione';
 
 (async () => {
   const email = 'info@barberiacentrale.example';
-  const { corpo } = await generaEmailDaOsm({ ragioneSociale: 'Barberia Centrale', settore: 'parrucchieri', citta: 'Bari', email });
-  const testi = await Promise.all(
-    Object.keys(SETTORI_OSM).map((settore) => generaEmailDaOsm({ ragioneSociale: 'X', settore, citta: 'Bari', email })),
-  );
+  const vuoto = { urlSito: null, difetti: [], social: null };
+  const base = componiEmail({ ragioneSociale: 'Barberia Centrale', settore: 'parrucchieri', citta: 'Bari', email }, vuoto);
+  const corpo = `${base.corpo}\n\n${piePagina()}`;
+  const testi = Object.keys(SETTORI_OSM).map((settore) => componiEmail({ ragioneSociale: 'X', settore, citta: 'Bari', email }, vuoto));
   const token = new URL(await linkDisiscrizione(email)).searchParams.get('t') ?? '';
   const prove: Array<[string, boolean]> = [
     ['nessun link nel testo', !/https?:/.test(corpo)],

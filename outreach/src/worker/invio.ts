@@ -40,7 +40,7 @@ function tettoGiornaliero(): number {
 export async function inviateOggi(): Promise<number> {
   const inizioGiorno = new Date();
   inizioGiorno.setHours(0, 0, 0, 0);
-  return db.messaggio.count({ where: { direzione: 'USCITA', dataIl: { gte: inizioGiorno } } });
+  return db.messaggio.count({ where: { direzione: 'USCITA', inReplyTo: null, dataIl: { gte: inizioGiorno } } });
 }
 
 /**
@@ -51,7 +51,7 @@ export async function inviateOggi(): Promise<number> {
 export async function motiviPerNonInviare(
   destinatario: string | null | undefined,
   corpo: string,
-  { allinea = true }: { allinea?: boolean } = {},
+  { allinea = true, risposta = false }: { allinea?: boolean; risposta?: boolean } = {},
 ): Promise<string[]> {
   const motivi: string[] = [];
 
@@ -76,11 +76,14 @@ export async function motiviPerNonInviare(
   if (soppresso)
     motivi.push(`Questo indirizzo è nella lista di esclusione (${soppresso.motivo}): non va contattato.`);
 
+  if (/\[INSERISCI/i.test(corpo)) motivi.push('C’è ancora un punto da completare: cerca [INSERISCI nel testo.');
+
   for (const m of cosaMancaPerLegge(corpo)) motivi.push(`Email incompleta: ${m}.`);
 
   const giaOggi = await inviateOggi();
   const tetto = tettoGiornaliero();
-  if (giaOggi >= tetto)
+  // Il tetto vale per chi non ci conosce, non per chi ci ha appena scritto
+  if (!risposta && giaOggi >= tetto)
     motivi.push(`Raggiunto il tetto di ${tetto} invii al giorno (${giaOggi} già partite). Riprova domani.`);
 
   if (!process.env.BREVO_API_KEY)
@@ -102,10 +105,13 @@ export async function inviaEmail(opzioni: {
   destinatario: string;
   oggetto: string;
   corpo: string;
+  /** Message-ID dell'email a cui si risponde: tiene insieme la conversazione */
+  rispostaA?: string | null;
 }): Promise<EsitoInvio> {
-  const { leadId, bozzaId, destinatario, oggetto, corpo } = opzioni;
+  const { leadId, bozzaId, destinatario, oggetto, corpo, rispostaA } = opzioni;
+  const eRisposta = rispostaA !== undefined;
 
-  const motivi = await motiviPerNonInviare(destinatario, corpo);
+  const motivi = await motiviPerNonInviare(destinatario, corpo, { risposta: eRisposta });
   if (motivi.length > 0) return { ok: false, motivo: motivi.join(' '), bloccante: true };
 
   const mittenteEmail = process.env.MITTENTE_EMAIL!;
@@ -134,6 +140,7 @@ export async function inviaEmail(opzioni: {
           // accanto al mittente: chi lo usa non preme "Spam". Il link e'
           // personalizzato, altrimenti Gmail manderebbe la richiesta e non
           // succederebbe niente.
+          ...(rispostaA ? { 'In-Reply-To': rispostaA, References: rispostaA } : {}),
           'List-Unsubscribe': `<${disiscrizione}>`,
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
         },
@@ -161,6 +168,7 @@ export async function inviaEmail(opzioni: {
       bozzaId,
       direzione: 'USCITA',
       messageId,
+      inReplyTo: rispostaA ?? null,
       mittente: `${mittenteNome} <${mittenteEmail}>`,
       destinatario,
       oggetto,
@@ -168,7 +176,7 @@ export async function inviaEmail(opzioni: {
     },
   });
 
-  await db.lead.update({ where: { id: leadId }, data: { stato: 'INVIATA' } });
+  if (!eRisposta) await db.lead.update({ where: { id: leadId }, data: { stato: 'INVIATA' } });
   await db.eventoLog.create({
     data: {
       leadId,
