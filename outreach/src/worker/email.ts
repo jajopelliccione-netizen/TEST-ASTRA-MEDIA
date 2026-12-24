@@ -13,7 +13,7 @@
  */
 
 import { chiediGroq, scrivi } from './ai';
-import { COME_USARE_LO_STILE, lezioni } from './impara';
+import { COME_USARE_LO_STILE, lezioni, senzaFirma } from './impara';
 import type { EsitoAnalisi } from './analisi';
 
 export type DatiEmail = {
@@ -310,10 +310,7 @@ type Gusti = Awaited<ReturnType<typeof lezioni>>;
  * stile spariscono, altrimenti il modello segue quelle e ignora le sue.
  */
 export function istruzioniEmail(g: Gusti): string {
-  const conosciuto = Boolean(
-    g.come_vuole_che_scriva || g.stile_ricavato_dalle_correzioni || g.richieste_gia_fatte.length || g.esempi_di_correzioni.length,
-  );
-  const stile = conosciuto
+  const stile = conosceIlGusto(g)
     ? `STILE: lo decide il titolare, ed è la cosa più importante. Prima di scrivere rileggi "gusto_del_titolare" e rispetta ogni indicazione su tono, lunghezza, "tu" o "lei", apertura e chiusura. Se indica un numero massimo di parole, contale.
 ${COME_USARE_LO_STILE}`
     : `STILE: italiano semplice, dando del lei. Da 70 a 130 parole, frasi brevi. Inizia con "Buongiorno," e chiudi chiedendo di rispondere «sì» per una call di venti minuti senza impegno.`;
@@ -335,30 +332,41 @@ ${stile}
 Formato: {"oggetto":"massimo 60 caratteri","corpo":"..."}`;
 }
 
-/**
- * Riscrive il testo di partenza con quello che il sistema ha imparato. Se l'AI
- * non c'e', o restituisce qualcosa che non va, resta il testo di partenza.
- */
-export async function personalizza(
+const conosceIlGusto = (g: Gusti) =>
+  Boolean(g.come_vuole_che_scriva || g.riassunto_di_come_vuole_i_messaggi || g.richieste_gia_fatte.length || g.esempi_di_correzioni.length);
+
+export const TESTO_NON_ADATTO = 'testo non adatto';
+
+/** Scrive l'email per quell'azienda come piace al titolare, firma compresa. */
+export async function scriviSuMisura(
   base: EmailGenerata,
   lead: DatiEmail,
   cosaSappiamo: string,
-): Promise<EmailGenerata> {
-  const conFirma = (e: EmailGenerata) => ({ ...e, corpo: `${e.corpo.trim()}\n\n${piePagina()}` });
+  puoAspettare = false,
+): Promise<EmailGenerata | { errore: string }> {
   const gusto = await lezioni('PRIMA_EMAIL', lead.settore);
   const esito = await scrivi<{ oggetto?: unknown; corpo?: unknown }>(istruzioniEmail(gusto), {
+    gusto_del_titolare: gusto,
     azienda: { nome: lead.ragioneSociale, settore: lead.settore, citta: lead.citta },
     fatti: cosaSappiamo.slice(0, 1500),
     email_di_partenza: { oggetto: base.oggetto, corpo: base.corpo },
-    gusto_del_titolare: gusto,
-  });
-  const r = 'dati' in esito ? esito.dati : null;
-  const oggetto = typeof r?.oggetto === 'string' ? r.oggetto.trim() : '';
-  const corpo = typeof r?.corpo === 'string' ? senzaCertezze(r.corpo.trim()) : '';
+  }, puoAspettare);
+  if ('errore' in esito) return esito;
+  const oggetto = typeof esito.dati.oggetto === 'string' ? esito.dati.oggetto.trim() : '';
+  const corpo = typeof esito.dati.corpo === 'string' ? senzaCertezze(senzaFirma(esito.dati.corpo)) : '';
+  // Come si apre e quanto e' lunga, se lo ha detto il titolare, non lo decidiamo noi
+  const suo = conosceIlGusto(gusto);
+  const apertura = suo || /^(buongiorno|buonasera|salve|gentile|ciao)/i.test(corpo);
   const buona =
-    oggetto.length >= 5 && oggetto.length <= 90 && corpo.length >= 120 && corpo.length <= 1600 &&
-    /^(buongiorno|buonasera|salve|gentile|ciao)/i.test(corpo) && !/https?:|www\.|\[|€|\beuro\b|\bscont/i.test(`${oggetto} ${corpo}`);
-  return conFirma(buona ? { ...base, oggetto, corpo } : base);
+    oggetto.length >= 5 && oggetto.length <= 90 && corpo.length >= (suo ? 40 : 100) && corpo.length <= 1600 &&
+    apertura && !/https?:|www\.|\[|€|\beuro\b|\bscont/i.test(`${oggetto} ${corpo}`);
+  return buona ? { ...base, oggetto, corpo: `${corpo}\n\n${piePagina()}` } : { errore: TESTO_NON_ADATTO };
+}
+
+/** Come `scriviSuMisura`, ma se l'AI non c'e' o sbaglia resta il testo di partenza. */
+export async function personalizza(base: EmailGenerata, lead: DatiEmail, cosaSappiamo: string): Promise<EmailGenerata> {
+  const r = await scriviSuMisura(base, lead, cosaSappiamo);
+  return 'errore' in r ? { ...base, corpo: `${base.corpo.trim()}\n\n${piePagina()}` } : r;
 }
 
 /** Riscrive un'email come chiede il titolare. Se non riesce lo dice, e il testo resta com'era. */
@@ -368,7 +376,6 @@ export async function riscrivi(
   cosaSappiamo: string,
   indicazione: string,
 ): Promise<{ oggetto: string; corpo: string; con: string } | { errore: string }> {
-  const senzaFirma = (t: string) => t.split(/\n\s*(?:—|--)\s*\n/)[0].trim();
   const r = await scrivi<{ oggetto?: unknown; corpo?: unknown }>(
     `Correggi un'email commerciale di Astra Agency, che realizza soprattutto landing page (siti di una sola pagina) per piccole attività italiane. Il titolare ti dice cosa cambiare.
 

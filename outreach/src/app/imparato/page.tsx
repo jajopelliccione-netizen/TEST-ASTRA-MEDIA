@@ -1,12 +1,14 @@
 import { db } from '@/lib/db';
 import { cambiaRegola, dimenticaCorrezione, salvaStile } from '@/app/azioni';
+import { AdattaBozze } from '@/componenti/AdattaBozze';
+import { serveAdattare } from '@/worker/adatta';
 import { dataLeggibile } from '@/lib/util';
 import { andamento, richiestaDi } from '@/worker/impara';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Imparato() {
-  const [call, clienti, regole, correzioni, settori, stile, ultime] = await Promise.all([
+  const [call, clienti, regole, correzioni, settori, stile, ultime, serve] = await Promise.all([
     db.lead.count({ where: { call: { some: { stato: { not: 'ANNULLATA' } } } } }),
     db.lead.count({ where: { stato: 'CLIENTE' } }),
     db.regola.findMany({ orderBy: { creataIl: 'desc' }, take: 50 }),
@@ -14,6 +16,7 @@ export default async function Imparato() {
     andamento(),
     db.impostazione.findMany({ where: { chiave: { in: ['stile_mio', 'stile_imparato'] } } }),
     db.correzione.findMany({ orderBy: { creataIl: 'desc' }, take: 10 }),
+    serveAdattare(),
   ]);
   const valore = (k: string) => stile.find((s) => s.chiave === k)?.valore ?? '';
   const contattati = settori.filter((s) => s.inviate > 0).sort((a, b) => b.interessati - a.interessati);
@@ -36,11 +39,29 @@ export default async function Imparato() {
         anche le reazioni dei clienti. Prezzi e invii restano tuoi.
       </p>
 
+      <AdattaBozze serve={serve} rinfresca />
+
       <div className="riquadro">
-        <h2>Come mi piace che scriva</h2>
+        <h2>Riassunto: come vuoi i messaggi</h2>
+        <p className="secondario">Chi scrive le email lo legge prima di ognuna. Si aggiorna a ogni tua correzione.</p>
+        {valore('stile_imparato') ? (
+          <ul style={{ margin: '12px 0 0', paddingLeft: 20, display: 'grid', gap: 6 }}>
+            {valore('stile_imparato').split('\n').map((riga) => (
+              <li key={riga}>{riga.replace(/^- /, '')}</li>
+            ))}
+          </ul>
+        ) : (
+          <div className="vuoto">
+            {correzioni ? 'Lo sto preparando dalle correzioni che hai già fatto.' : 'Appare dopo la tua prima correzione.'}
+          </div>
+        )}
+      </div>
+
+      <div className="riquadro" style={{ marginTop: 16 }}>
+        <h2>Aggiungi con parole tue</h2>
         <form action={salvaStile}>
           <div className="campo">
-            <label htmlFor="stile">Scrivilo con parole tue: vale sempre, più di tutto il resto</label>
+            <label htmlFor="stile">Vale sempre, più di tutto il resto</label>
             <textarea
               id="stile"
               name="stile"
@@ -52,13 +73,6 @@ export default async function Imparato() {
             Salva
           </button>
         </form>
-
-        {valore('stile_imparato') && (
-          <section className="blocco" style={{ marginTop: 18 }}>
-            <h3>Cosa ha capito da come correggi</h3>
-            <p style={{ whiteSpace: 'pre-line' }}>{valore('stile_imparato')}</p>
-          </section>
-        )}
 
         {ultime.length > 0 && (
           <section className="blocco" style={{ marginTop: 18 }}>

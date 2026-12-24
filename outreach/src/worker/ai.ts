@@ -34,9 +34,10 @@ const messaggi = (sistema: string, dati: unknown) => [
   { role: 'user', content: JSON.stringify(dati) },
 ];
 
+export const LIMITE_GROQ = 'limite di Groq raggiunto';
 const MODELLO_GROQ = 'openai/gpt-oss-120b';
 
-export async function chiediGroq<T>(sistema: string, dati: unknown): Promise<EsitoAi<T>> {
+export async function chiediGroq<T>(sistema: string, dati: unknown, ritenta = true): Promise<EsitoAi<T>> {
   const chiave = process.env.GROQ_API_KEY?.trim();
   if (!chiave) return { errore: 'manca GROQ_API_KEY' };
   try {
@@ -56,7 +57,9 @@ export async function chiediGroq<T>(sistema: string, dati: unknown): Promise<Esi
       signal: AbortSignal.timeout(20_000),
     });
     if (r.status === 401) return { errore: 'la chiave Groq non è valida' };
-    if (r.status === 429) return { errore: 'limite di Groq raggiunto' };
+    if (r.status === 429) return { errore: LIMITE_GROQ };
+    // 400: di solito il modello ha sbagliato il JSON, e al secondo colpo riesce
+    if (r.status === 400 && ritenta) return chiediGroq<T>(sistema, dati, false);
     if (!r.ok) return { errore: `Groq ha risposto ${r.status}` };
     const j = (await r.json()) as { choices?: Array<{ message?: { content?: string } }> };
     return { dati: leggiRisposta<T>(j.choices?.[0]?.message?.content), con: 'Groq' };
@@ -66,9 +69,9 @@ export async function chiediGroq<T>(sistema: string, dati: unknown): Promise<Esi
 }
 
 /** Per scrivere le email: Groq, con Cloudflare di riserva. */
-export async function scrivi<T>(sistema: string, dati: unknown): Promise<EsitoAi<T>> {
+export async function scrivi<T>(sistema: string, dati: unknown, puoAspettare = false): Promise<EsitoAi<T>> {
   const groq = await chiediGroq<T>(sistema, dati);
-  if ('dati' in groq) return groq;
+  if ('dati' in groq || (puoAspettare && groq.errore === LIMITE_GROQ)) return groq;
   const riserva = await chiedi<T>(sistema, dati);
   return 'dati' in riserva ? { ...riserva, nota: groq.errore } : { errore: `Groq: ${groq.errore}. Cloudflare: ${riserva.errore}` };
 }

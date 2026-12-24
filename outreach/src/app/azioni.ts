@@ -211,7 +211,7 @@ export async function affidaCliente(form: FormData): Promise<{ ok: true; inCoda:
   if (presa.count !== 1) return { errore: 'Questa bozza non è più valida: ricarica la pagina.' };
   await affida(bozza.leadId);
   await db.lead.update({ where: { id: bozza.leadId }, data: { stato: 'APPROVATA' } });
-  await imparaCorrezione('PRIMA_EMAIL', bozza.lead.settore, bozza.corpo, corpo);
+  await imparaCorrezione(id, 'PRIMA_EMAIL', bozza.lead.settore, bozza.corpo, corpo);
   await registra('AFFIDATO', bozza.leadId);
   return { ok: true, inCoda: true };
 }
@@ -296,6 +296,25 @@ export async function approvaBozza(form: FormData) {
   revalidatePath(`/lead/${bozza.leadId}`);
 }
 
+/** Una bozza toccata dal titolare non viene piu' riscritta da sola. */
+const segnata = (modello: string | null) => (modello === 'scheda' ? 'corretta' : modello);
+
+/** Correzione a mano: si salva e insegna subito, senza aspettare l'invio. */
+export async function salvaCorrezione(form: FormData): Promise<{ ok: true } | { errore: string }> {
+  const id = testo(form, 'id');
+  const { oggetto, corpo } = testoCorretto(form);
+  if (corpo.length < 20) return { errore: 'Il testo è vuoto: non l’ho salvato.' };
+  const bozza = await db.bozzaEmail.findUnique({ where: { id }, include: { lead: { select: { settore: true } } } });
+  if (!bozza) return { errore: 'Bozza non trovata: ricarica la pagina.' };
+  const { count } = await db.bozzaEmail.updateMany({
+    where: { id, stato: 'DA_APPROVARE' },
+    data: { oggetto: oggetto || bozza.oggetto, corpo, modelloLlm: segnata(bozza.modelloLlm) },
+  });
+  if (!count) return { errore: 'Questa bozza non è più valida: ricarica la pagina.' };
+  await imparaCorrezione(id, 'PRIMA_EMAIL', bozza.lead.settore, bozza.corpo, corpo);
+  return { ok: true };
+}
+
 /** «Riscrivi»: corregge questa email sul posto, partendo dal testo che si vede. */
 export async function riscriviBozza(
   form: FormData,
@@ -316,7 +335,7 @@ export async function riscriviBozza(
   if ('errore' in nuova) return nuova;
 
   const { oggetto, corpo } = nuova;
-  await db.bozzaEmail.updateMany({ where: { id, stato: 'DA_APPROVARE' }, data: { oggetto, corpo } });
+  await db.bozzaEmail.updateMany({ where: { id, stato: 'DA_APPROVARE' }, data: { oggetto, corpo, modelloLlm: segnata(bozza.modelloLlm) } });
   if (richiesta)
     await db.correzione.create({
       data: { tipo: 'PRIMA_EMAIL', settore: bozza.lead.settore, prima: attuale.corpo, dopo: `${PREFISSO_RICHIESTA}${richiesta.replace(/\s*\n\s*/g, ' ')}\n\n${corpo}` },

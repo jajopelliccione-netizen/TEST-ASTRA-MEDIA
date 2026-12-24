@@ -1,6 +1,8 @@
 import { db } from '@/lib/db';
 import { leggiJson } from '@/lib/util';
+import { AdattaBozze } from '@/componenti/AdattaBozze';
 import { SchedaInvio, type DatiScheda } from '@/componenti/SchedaInvio';
+import { serveAdattare } from '@/worker/adatta';
 import { motiviPerNonInviare, inviateOggi } from '@/worker/invio';
 
 export const dynamic = 'force-dynamic';
@@ -10,7 +12,7 @@ const PER_PAGINA = 5;
 
 export default async function DaInviare() {
   const dove = { stato: 'DA_APPROVARE' };
-  const [bozze, inTutto, partiteOggi] = await Promise.all([
+  const [bozze, inTutto, partiteOggi, serve] = await Promise.all([
     db.bozzaEmail.findMany({
       where: dove,
       orderBy: { creataIl: 'asc' },
@@ -19,6 +21,7 @@ export default async function DaInviare() {
     }),
     db.bozzaEmail.count({ where: dove }),
     inviateOggi(),
+    serveAdattare(),
   ]);
 
   // Una lettura sola per tutte le schede. L'elenco del sito si riallinea al
@@ -71,6 +74,8 @@ export default async function DaInviare() {
           configurato SPF, DKIM, DMARC e la pagina di disiscrizione.
         </div>
       )}
+
+      <AdattaBozze serve={serve} />
 
       <div className="contatore-invii">
         <span>

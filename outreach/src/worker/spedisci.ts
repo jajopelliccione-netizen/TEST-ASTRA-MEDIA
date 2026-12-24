@@ -40,11 +40,21 @@ export async function spedisciBozza(
   }
 
   await db.bozzaEmail.update({ where: { id }, data: { oggetto, corpo, stato: 'APPROVATA', decisaIl: new Date() } });
-  await imparaCorrezione(eRisposta ? 'RISPOSTA' : 'PRIMA_EMAIL', bozza.lead.settore, bozza.corpo, corpo);
+  await imparaCorrezione(id, eRisposta ? 'RISPOSTA' : 'PRIMA_EMAIL', bozza.lead.settore, bozza.corpo, corpo);
   return { ok: true, simulato: esito.simulato };
 }
 
-/** Quello che la persona ha cambiato e' la lezione piu' preziosa. */
-export async function imparaCorrezione(tipo: string, settore: string, prima: string, dopo: string) {
-  if (uguale(prima) !== uguale(dopo)) await db.correzione.create({ data: { tipo, settore, prima, dopo } });
+/**
+ * Quello che la persona ha cambiato e' la lezione piu' preziosa. Una sola per
+ * bozza: se la ritocca piu' volte resta il testo dell'AI e l'ultima versione sua.
+ */
+export async function imparaCorrezione(bozzaId: string, tipo: string, settore: string, prima: string, dopo: string) {
+  if (uguale(prima) === uguale(dopo)) return false;
+  const id = `mano-${bozzaId}`;
+  await db.correzione.upsert({
+    where: { id },
+    create: { id, tipo, settore, prima, dopo },
+    update: { dopo, creataIl: new Date() },
+  });
+  return true;
 }

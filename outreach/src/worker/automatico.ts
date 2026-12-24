@@ -8,8 +8,9 @@
 
 import { CITTA } from '@/lib/citta';
 import { db } from '@/lib/db';
+import { adattaUnPasso } from './adatta';
 import { lavoraCoda } from './auto';
-import { aggiornaStile, andamento, convenienza, impara } from './impara';
+import { andamento, convenienza, impara } from './impara';
 import { ricordaArchivio } from './memoria';
 import { preparaScheda } from './prepara';
 import { cerca, salva } from './ricerca';
@@ -67,14 +68,24 @@ export async function cicloAutomatico({ budgetMs = 22_000 } = {}): Promise<Resoc
   });
   if (partite) return { ...r, motivo: `${partite} email dei clienti approvati partite.` };
   await ricordaArchivio();
-  await aggiornaStile();
+  // Le bozze in attesa seguono le ultime correzioni, poche per giro
+  let adattate = 0;
+  let passi = 0;
+  for (let i = 0; i < 2 && Date.now() < scadenza; i++) {
+    const { fatto } = await adattaUnPasso();
+    if (fatto === 'niente' || fatto === 'aspetta' || fatto === 'errore') break;
+    passi++;
+    if (fatto === 'bozza') adattate++;
+  }
+  // Il resto al giro dopo: ogni giro ha un numero massimo di letture
+  if (passi) return { ...r, motivo: `Bozze adattate al tuo stile: ${adattate}.` };
   await impara();
 
   const inizioGiorno = new Date();
   inizioGiorno.setHours(0, 0, 0, 0);
   const [inAttesa, diOggi] = await Promise.all([
     db.bozzaEmail.count({ where: { stato: 'DA_APPROVARE' } }),
-    db.bozzaEmail.count({ where: { modelloLlm: 'scheda', versione: 1, creataIl: { gte: inizioGiorno } } }),
+    db.bozzaEmail.count({ where: { modelloLlm: { in: ['scheda', 'corretta'] }, versione: 1, creataIl: { gte: inizioGiorno } } }),
   ]);
   if (inAttesa >= numero('BOZZE_IN_ATTESA_MAX', 15))
     return { ...r, motivo: `Ci sono già ${inAttesa} email in «Da inviare»: aspetto che le guardi.` };

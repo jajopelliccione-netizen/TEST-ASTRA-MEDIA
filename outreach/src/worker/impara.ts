@@ -8,7 +8,7 @@
  * Non puo' darsi regole su prezzi, sconti o invii: quelli li decide una persona.
  */
 import { db } from '@/lib/db';
-import { chiediJson } from './ai';
+import { chiediJson, LIMITE_GROQ, scrivi as scriviAi } from './ai';
 
 const MAX_REGOLE = 10;
 export const VIETATE = /€|\beuro\b|prezz|scont|gratis|gratuit|tariff|cost[aoi]|automatic|senza approv|garant/i;
@@ -47,6 +47,9 @@ export function convenienza(a: Andamento | undefined): number {
   return (1 + a.interessati * 3) / (3 + a.inviate + a.scartati * 2 + a.negativi);
 }
 
+/** La firma la aggiungiamo noi: chi scrive non deve vederla, o la imita. */
+export const senzaFirma = (t: string) => t.split(/\n\s*(?:—|--)\s*\n/)[0].trim();
+
 /** Le correzioni nate da «Riscrivi» iniziano cosi', seguite da cio' che e' stato chiesto. */
 export const PREFISSO_RICHIESTA = 'Indicazione del titolare: ';
 export const richiestaDi = (dopo: string) =>
@@ -68,47 +71,94 @@ export async function lezioni(tipo: 'PRIMA_EMAIL' | 'RISPOSTA', settore: string)
   aMano.sort((a, b) => Number(b.settore === settore) - Number(a.settore === settore));
   return {
     come_vuole_che_scriva: valore('stile_mio'),
-    stile_ricavato_dalle_correzioni: valore('stile_imparato'),
+    riassunto_di_come_vuole_i_messaggi: valore('stile_imparato'),
     richieste_gia_fatte: [...new Set(correzioni.map((c) => richiestaDi(c.dopo)).filter(Boolean))].slice(0, 12),
     regole: regole.map((r) => r.testo),
     esempi_di_correzioni: aMano
       .slice(0, 3)
-      .map((c) => ({ scritto_da_te: c.prima.slice(0, 900), corretto_dal_titolare: c.dopo.slice(0, 900) })),
+      .map((c) => ({ scritto_da_te: senzaFirma(c.prima).slice(0, 900), corretto_dal_titolare: senzaFirma(c.dopo).slice(0, 900) })),
   };
 }
 
 /** Come leggere `lezioni`: uguale per chiunque scriva. */
-export const COME_USARE_LO_STILE = `Il gusto del titolare, in ordine di importanza:
-1. "come_vuole_che_scriva": seguilo sempre.
-2. "esempi_di_correzioni": guarda cosa ha tolto, aggiunto e cambiato, e scrivi direttamente come nella versione corretta.
-3. "richieste_gia_fatte" e "stile_ricavato_dalle_correzioni": applica ciò che riguarda il modo di scrivere (tono, lunghezza, parole). Ignora ciò che valeva per una sola azienda, come nomi, prezzi e dettagli.
-4. "regole".`;
+export const COME_USARE_LO_STILE = `Il gusto del titolare: leggilo prima di scrivere. In ordine di importanza:
+1. "come_vuole_che_scriva": parole sue, seguile sempre.
+2. "riassunto_di_come_vuole_i_messaggi": ogni riga va rispettata.
+3. "esempi_di_correzioni": guarda cosa ha tolto, aggiunto e cambiato, e scrivi direttamente come nella versione corretta.
+4. "richieste_gia_fatte": applica ciò che riguarda il modo di scrivere (tono, lunghezza, parole). Ignora ciò che valeva per una sola azienda, come nomi, prezzi e dettagli.
+5. "regole".`;
 
-/** Dopo nuove correzioni, riassume in poche righe come scrive il titolare. */
-export async function aggiornaStile(): Promise<void> {
-  const segno = String(await db.correzione.count());
-  if (segno === '0' || (await leggi('stile_segno')) === segno) return;
-  await scrivi('stile_segno', segno);
-  const correzioni = await db.correzione.findMany({ orderBy: { creataIl: 'desc' }, take: 15 });
-  const r = await chiediJson<{ stile?: unknown }>(
-    `Studia come il titolare di Astra Agency corregge le email scritte dall'AI e descrivi il suo modo di scrivere, perché le prossime siano già come piacciono a lui.
-
-- Da 3 a 7 frasi brevi e concrete: tono, lunghezza, come apre, come chiude, parole che usa o toglie.
-- Solo ciò che si vede nelle correzioni. Se due si contraddicono vale la più recente (sono in ordine, dalla più nuova).
-- Ignora ciò che riguarda una sola azienda: nomi, prezzi, dettagli.
-
-Formato: {"stile":["...","..."]}`,
-    correzioni.map((c) => ({ prima: c.prima.slice(0, 700), richiesta_o_versione_corretta: c.dopo.slice(0, 700) })),
-  );
-  const righe = (Array.isArray(r?.stile) ? r.stile : [])
-    .map((x) => String(x).trim())
-    .filter((x) => x.length > 8 && x.length <= 240 && !VIETATE.test(x))
-    .slice(0, 7);
-  if (righe.length) await scrivi('stile_imparato', righe.map((x) => `- ${x}`).join('\n'));
+/** Cambia a ogni correzione fatta, modificata o dimenticata. */
+async function segnoStile(): Promise<{ segno: string; quante: number }> {
+  const [quante, ultima, mio] = await Promise.all([
+    db.correzione.count({ where: { tipo: 'PRIMA_EMAIL' } }),
+    db.correzione.findFirst({ where: { tipo: 'PRIMA_EMAIL' }, orderBy: { creataIl: 'desc' } }),
+    leggi('stile_mio'),
+  ]);
+  return { segno: `${quante}/${ultima?.id ?? ''}/${ultima?.creataIl.getTime() ?? ''}/${mio.length}:${mio.slice(0, 200)}`, quante };
 }
 
-const leggi = async (chiave: string) => (await db.impostazione.findUnique({ where: { chiave } }))?.valore ?? '';
-const scrivi = (chiave: string, valore: string) =>
+export async function stileDaAggiornare(): Promise<boolean> {
+  return (await segnoStile()).segno !== ((await leggi('stile_segno')) || '0///0:');
+}
+
+/**
+ * Il riassunto di come il titolare vuole i messaggi, rifatto dopo ogni nuova
+ * correzione. Usa solo le prime email: le conversazioni coi clienti restano fuori.
+ */
+export async function aggiornaStile(puoAspettare = false): Promise<'uguale' | 'nuovo' | 'aspetta' | 'errore'> {
+  const { segno, quante } = await segnoStile();
+  if (segno === ((await leggi('stile_segno')) || '0///0:')) return 'uguale';
+
+  let riassunto = '';
+  if (quante) {
+    const correzioni = await db.correzione.findMany({ where: { tipo: 'PRIMA_EMAIL' }, orderBy: { creataIl: 'desc' }, take: 12 });
+    const r = await scriviAi<{ stile?: unknown }>(
+      `Il titolare di Astra Agency corregge le email scritte dall'AI. Riassumi come vuole i messaggi, in modo che chi scrive la prossima email la faccia già come piace a lui.
+
+- Da 3 a 8 indicazioni brevi e precise, all'imperativo, ognuna su una cosa sola: tono, "tu" o "lei", lunghezza in parole, apertura, chiusura, parole da usare o da evitare, a capo.
+- Solo ciò che si vede nelle correzioni o che ha chiesto. Sono in ordine dalla più recente: se due si contraddicono vale la più recente.
+- Non dare indicazioni sul numero di parole, a meno che le abbia chieste lui: la lunghezza la calcoliamo a parte.
+- Ignora ciò che riguarda una sola azienda: nomi, città, prezzi, dettagli.
+- "parole_del_titolare", se c'è, ha la precedenza: non contraddirlo.
+
+Formato: {"stile":["...","..."]}`,
+      {
+        parole_del_titolare: (await leggi('stile_mio')) || undefined,
+        correzioni: correzioni.map((c) => {
+          const richiesta = richiestaDi(c.dopo);
+          return richiesta
+            ? { ha_chiesto: richiesta }
+            : { scritto_dall_ai: senzaFirma(c.prima).slice(0, 700), corretto_a_mano: senzaFirma(c.dopo).slice(0, 700) };
+        }),
+      },
+      puoAspettare,
+    );
+    if ('errore' in r) return r.errore === LIMITE_GROQ ? 'aspetta' : 'errore';
+    const righe = (Array.isArray(r.dati.stile) ? r.dati.stile : [])
+      .map((x) => String(x).replace(/^[-•\s]+/, '').trim())
+      .filter((x) => x.length > 5 && x.length <= 240 && !/€|\d\s*euro\b|https?:/i.test(x))
+      .slice(0, 8);
+    if (!righe.length) return 'errore';
+    // La lunghezza la contiamo noi: l'AI conta male
+    const parole = correzioni.filter((c) => !richiestaDi(c.dopo)).slice(0, 5).map((c) => senzaFirma(c.dopo).split(/\s+/).length);
+    const chiesta = correzioni.some((c) => /\d+\s*parole/i.test(richiestaDi(c.dopo) ?? ''));
+    if (parole.length && !chiesta) {
+      const media = parole.reduce((a, b) => a + b, 0) / parole.length;
+      righe.push(`Lunghezza: circa ${Math.max(30, Math.round(media / 10) * 10)} parole`);
+    }
+    riassunto = righe.map((x) => `- ${x}`).join('\n');
+  }
+  await scrivi('stile_imparato', riassunto);
+  // Da qui le bozze piu' vecchie vanno adattate: vedi adatta.ts
+  await scrivi('stile_quando', new Date().toISOString());
+  await scrivi('stile_fatte', '[]');
+  await scrivi('stile_segno', segno);
+  return 'nuovo';
+}
+
+export const leggi = async (chiave: string) => (await db.impostazione.findUnique({ where: { chiave } }))?.valore ?? '';
+export const scrivi = (chiave: string, valore: string) =>
   db.impostazione.upsert({ where: { chiave }, create: { chiave, valore }, update: { valore } });
 
 /** Una volta al giorno, e solo se c'e' qualcosa di nuovo da cui imparare. */

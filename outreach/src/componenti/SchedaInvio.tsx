@@ -1,9 +1,10 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { BOZZA_ADATTATA, correzioneFatta, type BozzaAdattata } from './AdattaBozze';
 import { RigheConLink } from './RigheConLink';
-import { affidaCliente, approvaEInvia, riscriviBozza, scartaAzienda } from '@/app/azioni';
+import { affidaCliente, approvaEInvia, riscriviBozza, salvaCorrezione, scartaAzienda } from '@/app/azioni';
 
 type Risultato = { ok?: boolean; simulato?: boolean; inCoda?: boolean; oggetto?: string; corpo?: string; con?: string; errore?: string } | null;
 
@@ -53,7 +54,9 @@ async function azioneRiscrivi(_precedente: Risultato, form: FormData): Promise<R
     if (el) form.set(campo, el.value);
   }
   try {
-    return (await riscriviBozza(form)) as Risultato;
+    const r = (await riscriviBozza(form)) as Risultato;
+    if (r?.ok) correzioneFatta();
+    return r;
   } catch {
     return { errore: 'Non ha funzionato. Riprova: il testo è rimasto com’era.' };
   }
@@ -66,8 +69,55 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
   const [esitoRiscrivi, riscrivi, riscrivendo] = useActionState<Risultato, FormData>(azioneRiscrivi, null);
   const [esitoScarta, scarta, scartando] = useActionState<Risultato, FormData>(azioneScarta, null);
   const inCorso = inviando || affidando || riscrivendo || scartando;
-  const oggetto = esitoRiscrivi?.oggetto ?? d.oggetto;
-  const corpo = esitoRiscrivi?.corpo ?? d.corpo;
+  // L'ultimo testo salvato: quello del server, riscritto, adattato o corretto a mano
+  const [testo, setTesto] = useState({ oggetto: d.oggetto, corpo: d.corpo });
+  const [nota, setNota] = useState<string | null>(null);
+  const { oggetto, corpo } = testo;
+
+  useEffect(() => {
+    if (!esitoRiscrivi?.ok) return;
+    setTesto({ oggetto: esitoRiscrivi.oggetto!, corpo: esitoRiscrivi.corpo! });
+    setNota(null);
+  }, [esitoRiscrivi]);
+
+  const campi = () => ({
+    ogg: document.getElementById(`ogg-${d.bozzaId}`) as HTMLInputElement | null,
+    testo: document.getElementById(`corpo-${d.bozzaId}`) as HTMLTextAreaElement | null,
+  });
+
+  useEffect(() => {
+    const adattata = (e: Event) => {
+      const n = (e as CustomEvent<BozzaAdattata>).detail;
+      const c = campi();
+      // Se ci sta scrivendo sopra, il suo testo non si tocca
+      if (n.id !== d.bozzaId || !c.testo || c.testo.value !== corpo || c.ogg?.value !== oggetto) return;
+      if (document.activeElement === c.testo || document.activeElement === c.ogg) return;
+      setTesto({ oggetto: n.oggetto, corpo: n.corpo });
+      setNota('Adattata al tuo stile.');
+    };
+    window.addEventListener(BOZZA_ADATTATA, adattata);
+    return () => window.removeEventListener(BOZZA_ADATTATA, adattata);
+  });
+
+  /** Uscendo dal testo corretto a mano, la correzione si salva e insegna. */
+  async function salva() {
+    const c = campi();
+    if (!c.testo || !c.ogg || (c.testo.value === corpo && c.ogg.value === oggetto)) return;
+    const mio = { oggetto: c.ogg.value, corpo: c.testo.value };
+    const form = new FormData();
+    form.set('id', d.bozzaId);
+    form.set('oggetto', mio.oggetto);
+    form.set('corpo', mio.corpo);
+    try {
+      const r = await salvaCorrezione(form);
+      if ('errore' in r) return setNota(r.errore);
+      setTesto(mio);
+      setNota('Correzione salvata: la uso anche per le altre.');
+      correzioneFatta();
+    } catch {
+      setNota('Correzione non salvata: il server non ha risposto. Tocca di nuovo il testo per riprovare.');
+    }
+  }
 
   if (esitoScarta?.ok)
     return (
@@ -177,12 +227,13 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
           </summary>
           <div className="campo" style={{ marginTop: 14 }}>
             <label htmlFor={`ogg-${d.bozzaId}`}>Oggetto</label>
-            <input key={oggetto} id={`ogg-${d.bozzaId}`} name="oggetto" defaultValue={oggetto} />
+            <input key={oggetto} id={`ogg-${d.bozzaId}`} name="oggetto" defaultValue={oggetto} onBlur={salva} />
           </div>
           <div className="campo">
             <label htmlFor={`corpo-${d.bozzaId}`}>Testo</label>
             <textarea
               key={corpo}
+              onBlur={salva}
               id={`corpo-${d.bozzaId}`}
               name="corpo"
               defaultValue={corpo}
@@ -191,6 +242,7 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
             {d.modello && <p className="aiuto">Scritta da: {d.modello}</p>}
           </div>
         </details>
+        {nota && <p className="secondario" role="status" style={{ margin: '8px 0' }}>{nota}</p>}
 
         <div className="barra-azioni">
           <button className="btn principale grande" type="submit" disabled={inCorso || bloccato}>
