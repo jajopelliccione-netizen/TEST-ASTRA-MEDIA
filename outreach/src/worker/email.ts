@@ -33,13 +33,10 @@ const MODELLI_GROQ = [
   'openai/gpt-oss-20b',
 ];
 
-/** Come smettere di ricevere: una frase, non un link. */
-const FRASE_BASTA = 'Se non le interessa, mi risponda "no" e non la ricontatto.';
-
 /**
- * Pie' di pagina: chi scrive e come dire basta.
+ * Firma: chi scrive e come rispondergli. Nient'altro.
  *
- * Senza link all'informativa e alla disiscrizione, per scelta del titolare
+ * Senza informativa ne' disiscrizione nel testo, per scelta del titolare
  * sentito un legale. La disiscrizione resta nell'intestazione
  * List-Unsubscribe (vedi invio.ts), da cui Gmail ricava il suo pulsante.
  */
@@ -51,7 +48,6 @@ export function piePagina(): string {
     process.env.AZIENDA_RAGIONE_SOCIALE || 'Astra Agency',
     piva ? `P.IVA ${piva}` : '',
     [contatto, 'astragency.it'].filter(Boolean).join(' · '),
-    '\n' + FRASE_BASTA,
   ]
     .filter(Boolean)
     .join('\n');
@@ -59,12 +55,11 @@ export function piePagina(): string {
 
 /**
  * Cosa manca perche' l'email possa partire (vuoto = niente): chi riceve deve
- * sapere chi scrive, poter rispondere e poter dire basta.
+ * sapere chi scrive e poter rispondere.
  */
 export function cosaMancaPerLegge(corpo: string): string[] {
   const manca: string[] = [];
-  if (!corpo.includes(FRASE_BASTA))
-    manca.push('nel testo manca la frase per non essere ricontattati (rigenera l’email)');
+  if (!corpo.includes(piePagina())) manca.push('la firma manca o è vecchia (rigenera l’email)');
   if (!process.env.URL_DISISCRIZIONE || !process.env.UNSUBSCRIBE_SECRET)
     manca.push('URL_DISISCRIZIONE o UNSUBSCRIBE_SECRET non configurati: il pulsante «Annulla iscrizione» non funzionerebbe');
   if (!process.env.AZIENDA_RAGIONE_SOCIALE) manca.push('AZIENDA_RAGIONE_SOCIALE non configurata');
@@ -189,21 +184,83 @@ export async function generaEmail(lead: DatiEmail, a: EsitoAnalisi): Promise<Ema
 }
 
 /**
+ * Cosa farebbe un sito per quel mestiere, detto con parole sue. Sono fatti
+ * generali sul settore: niente che riguardi la singola attivita', perche' di
+ * lei sappiamo solo nome, settore e che sulla mappa non risulta un sito.
+ */
+const PER_SETTORE: Record<string, { oggetto: string; testo: string }> = {
+  ristoranti: {
+    oggetto: 'il menù online',
+    testo: 'Chi sceglie dove cenare di solito vuole vedere prima il menù, qualche foto dei piatti e gli orari, e poi prenotare senza dover telefonare durante il servizio. Un sito fatto bene mette tutto questo in una pagina che si apre subito dal telefono.',
+  },
+  pizzerie: {
+    oggetto: 'il menù online',
+    testo: 'Il venerdì sera chi ha voglia di pizza cerca due cose: il menù con i prezzi e il numero da chiamare. Un sito fatto bene le mostra subito dal telefono, con un tasto per ordinare o prenotare il tavolo.',
+  },
+  bar: {
+    oggetto: 'orari e proposte online',
+    testo: 'Chi cerca un bar in zona vuole sapere se è aperto, cosa si mangia e com\'è il posto. Un sito semplice, con foto, orari e proposte per colazione e aperitivo, risponde in pochi secondi.',
+  },
+  parrucchieri: {
+    oggetto: 'gli appuntamenti online',
+    testo: 'Tante persone si ricordano di prendere appuntamento la sera, quando il salone è chiuso. Con un sito possono vedere i servizi e i lavori fatti, e chiedere l\'appuntamento in quel momento, senza interrompere chi sta lavorando.',
+  },
+  estetica: {
+    oggetto: 'i trattamenti online',
+    testo: 'Prima di prenotare un trattamento si vuole capire in cosa consiste, quanto dura e in che ambiente si va. Un sito fatto bene lo spiega con calma e permette di chiedere l\'appuntamento anche a centro chiuso.',
+  },
+  dentisti: {
+    oggetto: 'il sito dello studio',
+    testo: 'Chi deve scegliere un dentista vuole sapere chi lo seguirà, di cosa si occupa lo studio e come fissare la prima visita. Un sito chiaro risponde a queste domande prima ancora della telefonata.',
+  },
+  officine: {
+    oggetto: 'preventivi e appuntamenti',
+    testo: 'Chi ha un problema all\'auto cerca dal telefono e vuole capire in fretta se vi occupate del suo caso, dove siete e quando siete aperti. Un sito semplice glielo dice subito, con un tasto per chiamare e uno per chiedere un preventivo.',
+  },
+  palestre: {
+    oggetto: 'corsi e orari online',
+    testo: 'Chi vuole iscriversi in palestra confronta orari, corsi e ambienti prima di passare di persona. Un sito con tutto aggiornato e un modulo per la prova gli fa fare il primo passo.',
+  },
+  hotel: {
+    oggetto: 'le prenotazioni dirette',
+    testo: 'Quando un ospite prenota da un portale, una parte dell\'incasso va in commissioni. Un sito vostro, con foto delle camere e richiesta di disponibilità, dà a chi vi ha già trovato un modo per scrivervi direttamente.',
+  },
+  avvocati: {
+    oggetto: 'il sito dello studio',
+    testo: 'Chi cerca un avvocato, anche quando ha ricevuto un consiglio, prima di chiamare controlla di chi si tratta. Un sito sobrio, con le materie seguite e i contatti, conferma che è nel posto giusto.',
+  },
+  immobiliari: {
+    oggetto: 'gli immobili sul vostro sito',
+    testo: 'Sui portali il vostro annuncio sta accanto a quelli di tutti gli altri. Un sito vostro mostra solo i vostri immobili e raccoglie le richieste di chi vuole vendere casa.',
+  },
+  fiorai: {
+    oggetto: 'gli ordini online',
+    testo: 'I fiori si ordinano spesso di fretta e da lontano, per un compleanno o una nascita. Un sito con le composizioni, i prezzi e un modulo per la consegna permette di farlo anche a chi non può passare in negozio.',
+  },
+};
+
+const GENERICO = {
+  oggetto: 'il sito web',
+  testo: 'Chi cerca un\'attività come la sua vuole capire in fretta cosa fa, dove si trova e come contattarla. Un sito semplice, che si apre bene dal telefono, risponde a tutte e tre le domande.',
+};
+
+/**
  * Email per i lead trovati in automatico su OpenStreetMap. Nessuno ha
  * verificato che il sito manchi davvero, quindi il testo dice solo quello che
  * sappiamo. Niente LLM: qui non rilegge nessuno, e un modello potrebbe
  * trasformare "non e' indicato" in "non avete".
  */
 export async function generaEmailDaOsm(lead: DatiEmail): Promise<EmailGenerata> {
+  const s = PER_SETTORE[lead.settore] ?? GENERICO;
   const corpo = `Buongiorno,
 
-ho trovato ${lead.ragioneSociale} su OpenStreetMap, la mappa libera usata da molte app, e nella scheda non è indicato un sito web.
+ho trovato ${lead.ragioneSociale} su OpenStreetMap, una mappa online, e nella scheda non è indicato un sito web. Per questo le scrivo: di mestiere faccio siti per attività come la sua.
 
-Se il sito ce l'avete già, ignori pure questa email. Se invece non c'è, è quello di cui mi occupo: faccio siti per attività come la sua.
+${s.testo}
 
-Se le va, in una call di venti minuti le faccio vedere cosa servirebbe e quanto costerebbe. Senza impegno.
+Se un sito non ce l'ha ancora, in una call di venti minuti le faccio vedere come potrebbe essere il suo e quanto costerebbe. Senza impegno. Quando le sarebbe comodo?
 
 ${piePagina()}`;
 
-  return { oggetto: `Una domanda sul sito di ${lead.ragioneSociale}`, corpo, modello: 'modello-osm' };
+  return { oggetto: `${lead.ragioneSociale}: ${s.oggetto}`, corpo, modello: 'modello-osm' };
 }

@@ -174,7 +174,8 @@ copre questo caso. Il titolare ha sentito un legale: tenere agli atti il parere
 scritto.
 
 Per sua scelta il testo delle email non ha link a informativa e disiscrizione,
-ma una frase per dire basta. Chi risponde "no" va escluso a mano.
+solo la firma. Resta l'intestazione List-Unsubscribe. Chi risponde "no" va escluso
+a mano dalla scheda del contatto.
 
 ### GDPR: cosa è già previsto e cosa manca
 
