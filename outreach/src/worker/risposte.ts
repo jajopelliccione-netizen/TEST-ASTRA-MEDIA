@@ -11,7 +11,7 @@ import {
   affidato, controlla, leggiAuto, orariLiberi, orarioLeggibile, passaAllaPersona, troppeRepliche, type Azione,
 } from './auto';
 import { piePagina } from './email';
-import { lezioni } from './impara';
+import { COME_USARE_LO_STILE, lezioni } from './impara';
 
 /** Solo quello che ha scritto adesso, senza la nostra email citata sotto. */
 export function soloIlNuovo(testo: string): string {
@@ -69,7 +69,8 @@ ${prezzo}
 - Niente sconti, omaggi, promesse di risultato o link. Non ripetere il numero di telefono.
 - Se dice che non è interessato, ringrazia e saluta senza insistere.
 - Niente firma: la aggiungo io.
-- Segui le "regole" e imita lo stile degli esempi corretti dal titolare.
+
+${COME_USARE_LO_STILE}
 
 Azione:
 - "CALL" solo se il cliente ha accettato un giorno e un'ora precisi che sono in "orari_liberi". Metti quell'orario in "orario", copiato identico, e nella replica conferma giorno e ora e di' che riceverà a breve i dettagli per collegarsi.

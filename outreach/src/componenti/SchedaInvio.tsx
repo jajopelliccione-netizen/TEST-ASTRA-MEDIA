@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { RigheConLink } from './RigheConLink';
 import { affidaCliente, approvaEInvia, riscriviBozza, scartaAzienda } from '@/app/azioni';
 
-type Risultato = { ok?: boolean; simulato?: boolean; inCoda?: boolean; oggetto?: string; corpo?: string; errore?: string } | null;
+type Risultato = { ok?: boolean; simulato?: boolean; inCoda?: boolean; oggetto?: string; corpo?: string; con?: string; errore?: string } | null;
 
 export type DatiScheda = {
   bozzaId: string;
@@ -203,7 +203,7 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
       </form>
 
       {esitoRiscrivi?.errore && <div className="avviso pericolo">{esitoRiscrivi.errore}</div>}
-      {esitoRiscrivi?.ok && !riscrivendo && <div className="avviso ok-invio">Riscritta: la leggi qui sopra.</div>}
+      {esitoRiscrivi?.ok && !riscrivendo && <div className="avviso ok-invio">Riscritta con {esitoRiscrivi.con}: la leggi qui sopra. Me ne ricordo per le prossime.</div>}
       <form action={riscrivi} className="riga-rifiuto">
         <input type="hidden" name="id" value={d.bozzaId} />
         <input name="motivo" placeholder="Cosa cambieresti? Es. più corta, più diretta" aria-label="Cosa cambieresti" />

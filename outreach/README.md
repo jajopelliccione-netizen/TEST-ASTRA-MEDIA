@@ -171,6 +171,10 @@ cliente (`src/worker/auto.ts`) finché fissa una call o riceve un numero WhatsAp
   «Risposte» solo le email dei contatti a cui abbiamo scritto. Serve il segreto
   `IMAP_PASSWORD`; senza, non fa niente.
 
+Le email le scrive Groq se c'è il segreto `GROQ_API_KEY`, con Workers AI di riserva; le
+risposte dei clienti le legge solo Workers AI. Ogni correzione conta dalla email dopo
+(`lezioni` in `src/worker/impara.ts`).
+
 `Memoria` conserva solo impronte SHA-256 delle aziende già viste, così non tornano
 nemmeno dopo aver eliminato la scheda. Le bozze usano Workers AI (binding `AI`);
 se non risponde resta il testo di partenza.

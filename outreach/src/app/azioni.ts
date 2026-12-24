@@ -9,6 +9,7 @@ import { preparaScheda } from '@/worker/prepara';
 import { affida, leggiAuto, orarioLeggibile, riprendi, salvaAuto } from '@/worker/auto';
 import { ricorda } from '@/worker/memoria';
 import { decidi } from '@/worker/risposte';
+import { PREFISSO_RICHIESTA } from '@/worker/impara';
 import { imparaCorrezione, spedisciBozza } from '@/worker/spedisci';
 import { generaEmail, riscrivi } from '@/worker/email';
 
@@ -298,7 +299,7 @@ export async function approvaBozza(form: FormData) {
 /** «Riscrivi»: corregge questa email sul posto, partendo dal testo che si vede. */
 export async function riscriviBozza(
   form: FormData,
-): Promise<{ ok: true; oggetto: string; corpo: string } | { errore: string }> {
+): Promise<{ ok: true; oggetto: string; corpo: string; con: string } | { errore: string }> {
   const id = testo(form, 'id');
   const richiesta = testo(form, 'motivo');
   const bozza = await db.bozzaEmail.findUnique({ where: { id }, include: { lead: { include: { analisi: true } } } });
@@ -314,10 +315,11 @@ export async function riscriviBozza(
   );
   if ('errore' in nuova) return nuova;
 
-  await db.bozzaEmail.updateMany({ where: { id, stato: 'DA_APPROVARE' }, data: nuova });
+  const { oggetto, corpo } = nuova;
+  await db.bozzaEmail.updateMany({ where: { id, stato: 'DA_APPROVARE' }, data: { oggetto, corpo } });
   if (richiesta)
     await db.correzione.create({
-      data: { tipo: 'PRIMA_EMAIL', settore: bozza.lead.settore, prima: attuale.corpo, dopo: `Indicazione del titolare: ${richiesta}\n\n${nuova.corpo}` },
+      data: { tipo: 'PRIMA_EMAIL', settore: bozza.lead.settore, prima: attuale.corpo, dopo: `${PREFISSO_RICHIESTA}${richiesta.replace(/\s*\n\s*/g, ' ')}\n\n${corpo}` },
     });
   await registra('BOZZA_RISCRITTA', bozza.leadId, richiesta);
   return { ok: true, ...nuova };
@@ -362,6 +364,19 @@ export async function scartaAzienda(form: FormData): Promise<{ ok: true } | { er
   await db.lead.update({ where: { id: lead.id }, data: { stato: 'SCARTATO' } });
   await registra('SCARTATO_A_MANO', lead.id);
   return { ok: true };
+}
+
+/** «Come mi piace che scriva»: vale dalla prossima email. */
+export async function salvaStile(form: FormData) {
+  const valore = testo(form, 'stile').slice(0, 2000);
+  await db.impostazione.upsert({ where: { chiave: 'stile_mio' }, create: { chiave: 'stile_mio', valore }, update: { valore } });
+  revalidatePath('/imparato');
+}
+
+/** Una correzione data per sbaglio: non deve piu' contare. */
+export async function dimenticaCorrezione(form: FormData) {
+  await db.correzione.deleteMany({ where: { id: testo(form, 'id') } });
+  revalidatePath('/imparato');
 }
 
 /** Spegne o riaccende una regola che il sistema si e' dato da solo. */

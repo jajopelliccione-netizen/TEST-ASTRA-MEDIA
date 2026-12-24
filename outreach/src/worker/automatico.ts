@@ -9,7 +9,7 @@
 import { CITTA } from '@/lib/citta';
 import { db } from '@/lib/db';
 import { lavoraCoda } from './auto';
-import { andamento, convenienza, impara } from './impara';
+import { aggiornaStile, andamento, convenienza, impara } from './impara';
 import { ricordaArchivio } from './memoria';
 import { preparaScheda } from './prepara';
 import { cerca, salva } from './ricerca';
@@ -67,6 +67,7 @@ export async function cicloAutomatico({ budgetMs = 22_000 } = {}): Promise<Resoc
   });
   if (partite) return { ...r, motivo: `${partite} email dei clienti approvati partite.` };
   await ricordaArchivio();
+  await aggiornaStile();
   await impara();
 
   const inizioGiorno = new Date();

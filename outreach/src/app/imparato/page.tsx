@@ -1,18 +1,21 @@
 import { db } from '@/lib/db';
-import { cambiaRegola } from '@/app/azioni';
+import { cambiaRegola, dimenticaCorrezione, salvaStile } from '@/app/azioni';
 import { dataLeggibile } from '@/lib/util';
-import { andamento } from '@/worker/impara';
+import { andamento, richiestaDi } from '@/worker/impara';
 
 export const dynamic = 'force-dynamic';
 
 export default async function Imparato() {
-  const [call, clienti, regole, correzioni, settori] = await Promise.all([
+  const [call, clienti, regole, correzioni, settori, stile, ultime] = await Promise.all([
     db.lead.count({ where: { call: { some: { stato: { not: 'ANNULLATA' } } } } }),
     db.lead.count({ where: { stato: 'CLIENTE' } }),
     db.regola.findMany({ orderBy: { creataIl: 'desc' }, take: 50 }),
     db.correzione.count(),
     andamento(),
+    db.impostazione.findMany({ where: { chiave: { in: ['stile_mio', 'stile_imparato'] } } }),
+    db.correzione.findMany({ orderBy: { creataIl: 'desc' }, take: 10 }),
   ]);
+  const valore = (k: string) => stile.find((s) => s.chiave === k)?.valore ?? '';
   const contattati = settori.filter((s) => s.inviate > 0).sort((a, b) => b.interessati - a.interessati);
 
   const somma = (k: 'inviate' | 'risposte' | 'interessati') => settori.reduce((t, s) => t + s[k], 0);
@@ -29,11 +32,53 @@ export default async function Imparato() {
     <>
       <h1>Cosa ha imparato</h1>
       <p className="sottotitolo">
-        Una volta al giorno il sistema rilegge le tue correzioni ({correzioni}) e le reazioni dei clienti, e
-        aggiorna il modo in cui scrive. Prezzi e invii restano tuoi.
+        Ogni correzione che fai ({correzioni} finora) conta già dalla prossima email. Una volta al giorno rilegge
+        anche le reazioni dei clienti. Prezzi e invii restano tuoi.
       </p>
 
       <div className="riquadro">
+        <h2>Come mi piace che scriva</h2>
+        <form action={salvaStile}>
+          <div className="campo">
+            <label htmlFor="stile">Scrivilo con parole tue: vale sempre, più di tutto il resto</label>
+            <textarea
+              id="stile"
+              name="stile"
+              defaultValue={valore('stile_mio')}
+              placeholder="Es. frasi corte, tono diretto e simpatico, niente paroloni. Non dire mai «soluzioni»."
+            />
+          </div>
+          <button className="btn principale" type="submit">
+            Salva
+          </button>
+        </form>
+
+        {valore('stile_imparato') && (
+          <section className="blocco" style={{ marginTop: 18 }}>
+            <h3>Cosa ha capito da come correggi</h3>
+            <p style={{ whiteSpace: 'pre-line' }}>{valore('stile_imparato')}</p>
+          </section>
+        )}
+
+        {ultime.length > 0 && (
+          <section className="blocco" style={{ marginTop: 18 }}>
+            <h3>Ultime correzioni</h3>
+            {ultime.map((c) => (
+              <div className="dato" key={c.id}>
+                <span>{richiestaDi(c.dopo) ?? `Corretta a mano (${c.settore})`}</span>
+                <form action={dimenticaCorrezione}>
+                  <input type="hidden" name="id" value={c.id} />
+                  <button className="btn piccolo" type="submit">
+                    Dimentica
+                  </button>
+                </form>
+              </div>
+            ))}
+          </section>
+        )}
+      </div>
+
+      <div className="riquadro" style={{ marginTop: 16 }}>
         <h2>Regole che si è dato</h2>
         {regole.length === 0 ? (
           <div className="vuoto">Ancora nessuna: impara appena correggi qualche bozza o arrivano le risposte.</div>
