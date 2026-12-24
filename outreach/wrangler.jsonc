@@ -17,8 +17,8 @@
     {
       "binding": "DB",
       "database_name": "astra-outreach",
-      // Da sostituire con quello stampato da `npx wrangler d1 create astra-outreach`
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      // Creato con giurisdizione UE: i dati dei lead restano in Europa
+      "database_id": "13b305ef-52b8-44d0-8b2b-165ecd573328",
       "migrations_dir": "migrazioni"
     }
   ],

@@ -85,8 +85,8 @@ La dashboard e' un Worker (`astra-outreach`) con database D1, nello stesso
 account del sito. Dal Terminale, dentro `outreach/`:
 
 1. `npm install` e poi `npx wrangler login`
-2. `npx wrangler d1 create astra-outreach`: copia il `database_id` stampato in
-   `wrangler.jsonc` (non e' un segreto)
+2. il database D1 `astra-outreach` esiste gia' (giurisdizione UE, id in
+   `wrangler.jsonc`)
 3. `npm run db:online` crea le tabelle
 4. `npm run password -- "una password lunga"`; copia `.env.example` in
    `.env.segreti` e compilalo

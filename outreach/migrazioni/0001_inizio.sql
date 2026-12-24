@@ -1,5 +1,5 @@
 -- CreateTable
-CREATE TABLE "Lead" (
+CREATE TABLE IF NOT EXISTS "Lead" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "ragioneSociale" TEXT NOT NULL,
     "settore" TEXT NOT NULL,
@@ -19,7 +19,7 @@ CREATE TABLE "Lead" (
 );
 
 -- CreateTable
-CREATE TABLE "AnalisiSito" (
+CREATE TABLE IF NOT EXISTS "AnalisiSito" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "leadId" TEXT NOT NULL,
     "sitoEsiste" BOOLEAN NOT NULL,
@@ -38,7 +38,7 @@ CREATE TABLE "AnalisiSito" (
 );
 
 -- CreateTable
-CREATE TABLE "BozzaEmail" (
+CREATE TABLE IF NOT EXISTS "BozzaEmail" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "leadId" TEXT NOT NULL,
     "versione" INTEGER NOT NULL DEFAULT 1,
@@ -53,7 +53,7 @@ CREATE TABLE "BozzaEmail" (
 );
 
 -- CreateTable
-CREATE TABLE "Messaggio" (
+CREATE TABLE IF NOT EXISTS "Messaggio" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "leadId" TEXT NOT NULL,
     "direzione" TEXT NOT NULL,
@@ -70,7 +70,7 @@ CREATE TABLE "Messaggio" (
 );
 
 -- CreateTable
-CREATE TABLE "Estrazione" (
+CREATE TABLE IF NOT EXISTS "Estrazione" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "messaggioId" TEXT NOT NULL,
     "interesse" TEXT NOT NULL,
@@ -86,7 +86,7 @@ CREATE TABLE "Estrazione" (
 );
 
 -- CreateTable
-CREATE TABLE "Call" (
+CREATE TABLE IF NOT EXISTS "Call" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "leadId" TEXT NOT NULL,
     "inizio" DATETIME NOT NULL,
@@ -98,7 +98,7 @@ CREATE TABLE "Call" (
 );
 
 -- CreateTable
-CREATE TABLE "Soppressione" (
+CREATE TABLE IF NOT EXISTS "Soppressione" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "email" TEXT NOT NULL,
     "motivo" TEXT NOT NULL,
@@ -107,7 +107,7 @@ CREATE TABLE "Soppressione" (
 );
 
 -- CreateTable
-CREATE TABLE "EventoLog" (
+CREATE TABLE IF NOT EXISTS "EventoLog" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "leadId" TEXT,
     "tipo" TEXT NOT NULL,
@@ -117,35 +117,35 @@ CREATE TABLE "EventoLog" (
 );
 
 -- CreateIndex
-CREATE INDEX "Lead_stato_idx" ON "Lead"("stato");
+CREATE INDEX IF NOT EXISTS "Lead_stato_idx" ON "Lead"("stato");
 
 -- CreateIndex
-CREATE INDEX "Lead_citta_idx" ON "Lead"("citta");
+CREATE INDEX IF NOT EXISTS "Lead_citta_idx" ON "Lead"("citta");
 
 -- CreateIndex
-CREATE INDEX "Lead_settore_idx" ON "Lead"("settore");
+CREATE INDEX IF NOT EXISTS "Lead_settore_idx" ON "Lead"("settore");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "AnalisiSito_leadId_key" ON "AnalisiSito"("leadId");
+CREATE UNIQUE INDEX IF NOT EXISTS "AnalisiSito_leadId_key" ON "AnalisiSito"("leadId");
 
 -- CreateIndex
-CREATE INDEX "BozzaEmail_stato_idx" ON "BozzaEmail"("stato");
+CREATE INDEX IF NOT EXISTS "BozzaEmail_stato_idx" ON "BozzaEmail"("stato");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Messaggio_messageId_key" ON "Messaggio"("messageId");
+CREATE UNIQUE INDEX IF NOT EXISTS "Messaggio_messageId_key" ON "Messaggio"("messageId");
 
 -- CreateIndex
-CREATE INDEX "Messaggio_leadId_dataIl_idx" ON "Messaggio"("leadId", "dataIl");
+CREATE INDEX IF NOT EXISTS "Messaggio_leadId_dataIl_idx" ON "Messaggio"("leadId", "dataIl");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Estrazione_messaggioId_key" ON "Estrazione"("messaggioId");
+CREATE UNIQUE INDEX IF NOT EXISTS "Estrazione_messaggioId_key" ON "Estrazione"("messaggioId");
 
 -- CreateIndex
-CREATE INDEX "Call_inizio_idx" ON "Call"("inizio");
+CREATE INDEX IF NOT EXISTS "Call_inizio_idx" ON "Call"("inizio");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "Soppressione_email_key" ON "Soppressione"("email");
+CREATE UNIQUE INDEX IF NOT EXISTS "Soppressione_email_key" ON "Soppressione"("email");
 
 -- CreateIndex
-CREATE INDEX "EventoLog_creatoIl_idx" ON "EventoLog"("creatoIl");
+CREATE INDEX IF NOT EXISTS "EventoLog_creatoIl_idx" ON "EventoLog"("creatoIl");
 
