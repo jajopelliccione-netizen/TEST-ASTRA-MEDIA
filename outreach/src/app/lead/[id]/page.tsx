@@ -12,7 +12,7 @@ import {
   type TipoSoggetto,
 } from '@/lib/tipi';
 import { dataLeggibile, leggiJson, linkWhatsapp } from '@/lib/util';
-import { cambiaStatoLead, eliminaLead, preparaLead } from '@/app/azioni';
+import { cambiaStatoLead, eliminaLead, escludiContatto, preparaLead } from '@/app/azioni';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,6 +60,15 @@ export default async function DettaglioLead({ params }: { params: Promise<{ id: 
           <strong>Da non contattare.</strong> Questo indirizzo è nella lista di esclusione
           ({soppressione.motivo}). Nessuna email deve partire verso questo lead.
         </div>
+      )}
+      {lead.email && !soppressione && (
+        <form action={escludiContatto} style={{ marginBottom: 16 }}>
+          <input type="hidden" name="email" value={lead.email} />
+          <input type="hidden" name="motivo" value="RICHIESTA_CANCELLAZIONE" />
+          <button className="btn rosso piccolo" type="submit">
+            Non vuole essere contattato
+          </button>
+        </form>
       )}
       {lead.tipoSoggetto === 'DITTA_INDIVIDUALE' && (
         <div className="avviso attenzione">

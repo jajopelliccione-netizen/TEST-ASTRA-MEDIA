@@ -76,7 +76,7 @@ export async function motiviPerNonInviare(
   if (soppresso)
     motivi.push(`Questo indirizzo è nella lista di esclusione (${soppresso.motivo}): non va contattato.`);
 
-  for (const m of cosaMancaPerLegge(corpo)) motivi.push(`Requisito di legge non soddisfatto: ${m}.`);
+  for (const m of cosaMancaPerLegge(corpo)) motivi.push(`Email incompleta: ${m}.`);
 
   const giaOggi = await inviateOggi();
   const tetto = tettoGiornaliero();

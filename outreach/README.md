@@ -170,7 +170,11 @@ a mano restano da approvare.
 L'art. 130 del Codice Privacy chiede il **consenso preventivo** per le email
 promozionali, anche verso le aziende. Che l'indirizzo sia pubblico non basta, e
 il «legittimo interesse» usato come valore di difetto in `baseGiuridica` non
-copre questo caso. Disiscrizione e informativa servono, ma non lo sostituiscono.
+copre questo caso. Il titolare ha sentito un legale: tenere agli atti il parere
+scritto.
+
+Per sua scelta il testo delle email non ha link a informativa e disiscrizione,
+ma una frase per dire basta. Chi risponde "no" va escluso a mano.
 
 ### GDPR: cosa è già previsto e cosa manca
 
@@ -192,7 +196,7 @@ Ancora da fare, e **nessuna email deve partire prima**:
    finto) e in ogni email;
 2. identificazione completa del mittente nel piè di pagina: ragione sociale,
    indirizzo, P.IVA;
-3. informativa privacy raggiungibile dall'email;
+3. (tolta per scelta del titolare: informativa linkata nell'email);
 4. verifica sul Registro Pubblico delle Opposizioni per le ditte individuali;
 5. SPF, DKIM e DMARC sul dominio secondario, **prima** del primo invio.
 

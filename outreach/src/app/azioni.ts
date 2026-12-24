@@ -294,5 +294,6 @@ export async function escludiContatto(form: FormData) {
   await registra('CONTATTO_ESCLUSO', undefined, `${email} (${motivo})`);
 
   revalidatePath('/');
+  revalidatePath('/lead/[id]', 'page');
   revalidatePath('/risposte');
 }

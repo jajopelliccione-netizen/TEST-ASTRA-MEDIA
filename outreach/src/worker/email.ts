@@ -13,7 +13,6 @@
  */
 
 import type { EsitoAnalisi } from './analisi';
-import { linkDisiscrizione } from './disiscrizione';
 
 export type DatiEmail = {
   ragioneSociale: string;
@@ -34,61 +33,43 @@ const MODELLI_GROQ = [
   'openai/gpt-oss-20b',
 ];
 
+/** Come smettere di ricevere: una frase, non un link. */
+const FRASE_BASTA = 'Se non le interessa, mi risponda "no" e non la ricontatto.';
+
 /**
- * Pie' di pagina obbligatorio: chi scrive e come smettere di ricevere.
- * L'indirizzo del destinatario serve a costruire il link di disiscrizione
- * personalizzato: senza, il link resta generico e chi clicca deve digitare.
+ * Pie' di pagina: chi scrive e come dire basta.
+ *
+ * Senza link all'informativa e alla disiscrizione, per scelta del titolare
+ * sentito un legale. La disiscrizione resta nell'intestazione
+ * List-Unsubscribe (vedi invio.ts), da cui Gmail ricava il suo pulsante.
  */
-export async function piePagina(destinatario?: string | null): Promise<string> {
-  const nome = process.env.AZIENDA_RAGIONE_SOCIALE || 'Astra Agency';
-  const piva = process.env.AZIENDA_PIVA || '';
-  const contatto = process.env.REPLY_TO || process.env.MITTENTE_EMAIL || '';
-  const privacy = process.env.URL_PRIVACY || '';
-  const disiscrizione = await linkDisiscrizione(destinatario);
-
-  const righe = [
-    '',
+export function piePagina(): string {
+  const piva = process.env.AZIENDA_PIVA;
+  const contatto = process.env.REPLY_TO || process.env.MITTENTE_EMAIL;
+  return [
     '—',
-    nome,
+    process.env.AZIENDA_RAGIONE_SOCIALE || 'Astra Agency',
     piva ? `P.IVA ${piva}` : '',
-    contatto,
-    'astragency.it',
-    // Chi siamo e come trattiamo i dati sta nell'informativa, non nel
-    // piede dell'email: un link invece di cinque righe di burocrazia.
-    privacy ? `Informativa privacy: ${privacy}` : '',
-    '',
-    disiscrizione
-      ? `Se non desidera ricevere altre email da noi, può disiscriversi qui: ${disiscrizione}`
-      : '',
-  ].filter(Boolean);
-
-  return righe.join('\n');
+    [contatto, 'astragency.it'].filter(Boolean).join(' · '),
+    '\n' + FRASE_BASTA,
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 /**
- * Verifica che l'email sia spedibile per legge. Torna l'elenco di cosa manca:
- * se non e' vuoto, l'invio non deve partire.
- *
- * Il minimo perche' chi riceve sappia chi gli scrive e possa levarselo di
- * torno: un nome, un indirizzo a cui rispondere, l'informativa privacy (dove
- * stanno i dati del titolare per esteso) e una disiscrizione che funziona.
- * La P.IVA non e' richiesta: chi lavora in prestazione occasionale non ne ha
- * una, e la legge impone di identificarsi, non di avere una partita IVA.
+ * Cosa manca perche' l'email possa partire (vuoto = niente): chi riceve deve
+ * sapere chi scrive, poter rispondere e poter dire basta.
  */
 export function cosaMancaPerLegge(corpo: string): string[] {
   const manca: string[] = [];
-
-  if (!process.env.URL_DISISCRIZIONE) manca.push('URL_DISISCRIZIONE non configurato nel .env');
-  else if (!corpo.includes(process.env.URL_DISISCRIZIONE))
-    manca.push('il link di disiscrizione non compare nel testo');
-
+  if (!corpo.includes(FRASE_BASTA))
+    manca.push('nel testo manca la frase per non essere ricontattati (rigenera l’email)');
+  if (!process.env.URL_DISISCRIZIONE || !process.env.UNSUBSCRIBE_SECRET)
+    manca.push('URL_DISISCRIZIONE o UNSUBSCRIBE_SECRET non configurati: il pulsante «Annulla iscrizione» non funzionerebbe');
   if (!process.env.AZIENDA_RAGIONE_SOCIALE) manca.push('AZIENDA_RAGIONE_SOCIALE non configurata');
-
   if (!process.env.REPLY_TO && !process.env.MITTENTE_EMAIL)
     manca.push('manca un indirizzo a cui il destinatario possa rispondere');
-
-  if (!process.env.URL_PRIVACY) manca.push('URL_PRIVACY non configurato (l’informativa privacy)');
-
   return manca;
 }
 
@@ -127,8 +108,7 @@ ${chiusura}
 
 Mi dica un paio di momenti in cui le è comodo e mi organizzo io.
 
-${process.env.MITTENTE_NOME || 'Astra Agency'}
-${await piePagina(lead.email)}`;
+${piePagina()}`;
 
   return { oggetto: oggettoDaProblemi(lead, a), corpo, modello: 'modello-interno' };
 }
@@ -193,7 +173,7 @@ ${a.problemi.map((p) => `- ${p}`).join('\n')}`;
 
       return {
         oggetto: oggetto.trim(),
-        corpo: `${corpo.trim()}\n\n${process.env.MITTENTE_NOME || 'Astra Agency'}\n${await piePagina(lead.email)}`,
+        corpo: `${corpo.trim()}\n\n${piePagina()}`,
         modello,
       };
     } catch {
@@ -223,8 +203,7 @@ Se il sito ce l'avete già, ignori pure questa email. Se invece non c'è, è que
 
 Se le va, in una call di venti minuti le faccio vedere cosa servirebbe e quanto costerebbe. Senza impegno.
 
-${process.env.MITTENTE_NOME || 'Astra Agency'}
-${await piePagina(lead.email)}`;
+${piePagina()}`;
 
   return { oggetto: `Una domanda sul sito di ${lead.ragioneSociale}`, corpo, modello: 'modello-osm' };
 }

@@ -1,29 +1,22 @@
 process.env.AZIENDA_RAGIONE_SOCIALE = 'Astra Agency';
 process.env.REPLY_TO = 'info@astragency.it';
-process.env.URL_PRIVACY = 'https://astragency.it/privacy';
 process.env.URL_DISISCRIZIONE = 'https://astragency.it/api/disiscrizione';
 process.env.UNSUBSCRIBE_SECRET = 'segreto-di-prova';
-process.env.MITTENTE_NOME = 'Astra Agency';
 
-import { piePagina, cosaMancaPerLegge } from '../src/worker/email';
-import { emailDaToken } from '../src/worker/disiscrizione';
+import { generaEmailDaOsm, cosaMancaPerLegge } from '../src/worker/email';
+import { emailDaToken, linkDisiscrizione } from '../src/worker/disiscrizione';
 
 (async () => {
-  const destinatario = 'info@barberiacentrale.example';
-  const pie = await piePagina(destinatario);
-  console.log('── Piè di pagina per ' + destinatario + ':');
-  console.log(pie.split('\n').map(r => '   ' + r).join('\n'));
-  
-  const link = pie.match(/https:\/\/\S*disiscrizione\S*/)?.[0] ?? '';
-  const token = new URL(link).searchParams.get('t') ?? '';
-  const letto = await emailDaToken(token, 'segreto-di-prova');
-  console.log('\n── Il link contiene il destinatario giusto? ' +
-    (letto === destinatario ? 'SÌ (' + letto + ')' : 'NO -> ' + letto));
-  
-  console.log('── Ogni destinatario ha un link diverso? ' +
-    ((await piePagina('altro@esempio.it')).includes(token) ? 'NO' : 'SÌ'));
-  
-  const manca = cosaMancaPerLegge(pie);
-  console.log('── Controllo di legge: ' + (manca.length ? 'BLOCCA — ' + manca.join('; ') : 'passa'));
-  
+  const email = 'info@barberiacentrale.example';
+  const { corpo } = await generaEmailDaOsm({ ragioneSociale: 'Barberia Centrale', settore: 'parrucchieri', citta: 'Bari', email });
+  const token = new URL(await linkDisiscrizione(email)).searchParams.get('t') ?? '';
+  const prove: Array<[string, boolean]> = [
+    ['nessun link nel testo', !/https?:/.test(corpo)],
+    ['email completa: passa', cosaMancaPerLegge(corpo).length === 0],
+    ['email senza la frase: bloccata', cosaMancaPerLegge('Buongiorno').length === 1],
+    ['link nascosto intestato al destinatario', (await emailDaToken(token, 'segreto-di-prova')) === email],
+  ];
+  console.log(corpo + '\n');
+  for (const [nome, ok] of prove) console.log(ok ? 'OK  ' : 'NO  ', nome);
+  if (prove.some(([, ok]) => !ok)) process.exit(1);
 })();
