@@ -22,6 +22,23 @@
       "migrations_dir": "migrazioni"
     }
   ],
+  // Impostazioni NON segrete. Password e chiavi stanno solo su Cloudflare,
+  // come "Secret": questo file e' pubblico.
+  "vars": {
+    "AUTOMATICO_ATTIVO": "true",
+    // Interruttore generale: con "false" ogni invio e' solo simulato
+    "INVIO_ATTIVO": "false",
+    "INVII_MAX_GIORNO": "10",
+    "INVII_PER_GIRO": "1",
+    "RICERCA_ZONE": "ristoranti:Bari,pizzerie:Bari,parrucchieri:Bari,officine:Bari",
+    "MITTENTE_EMAIL": "proposte@proposte.astragency.it",
+    "MITTENTE_NOME": "Astra Agency",
+    "REPLY_TO": "info@astragency.it",
+    "AZIENDA_RAGIONE_SOCIALE": "Astra Agency",
+    "URL_PRIVACY": "https://astragency.it/privacy",
+    "URL_DISISCRIZIONE": "https://astragency.it/api/disiscrizione",
+    "URL_API_SITO": "https://astragency.it/api"
+  },
   // Ogni mezz'ora, lun-ven, 7-16 UTC (8-17 in Italia d'inverno, 9-18 d'estate)
   "triggers": { "crons": ["*/30 7-16 * * MON-FRI"] }
 }

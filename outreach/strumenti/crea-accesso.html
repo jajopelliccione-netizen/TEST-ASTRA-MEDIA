@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Nessuna connessione possibile: la password non puo' uscire da qui -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Crea accesso – Astra Outreach</title>
+<style>
+  body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 20px;color:#16161d;background:#f7f7fa}
+  label{display:block;font-weight:600;margin:16px 0 4px}
+  input{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid #9a9aac;border-radius:6px}
+  button{font:inherit;font-weight:600;padding:10px 16px;border:0;border-radius:6px;background:#3b357e;color:#fff;cursor:pointer}
+  #crea{margin-top:18px} .riga{display:flex;gap:8px} .riga input{font-family:monospace;font-size:13px}
+  #errore{color:#b00020;min-height:1.5em}
+</style>
+</head>
+<body>
+<h1>Crea l'accesso alla dashboard</h1>
+<p>Tutto avviene su questo computer: la pagina non può collegarsi a internet.</p>
+<form id="modulo">
+  <label for="p1">Password (almeno 12 caratteri, mai usata altrove)</label>
+  <input id="p1" type="password" autocomplete="new-password">
+  <label for="p2">Ripeti la password</label>
+  <input id="p2" type="password" autocomplete="new-password">
+  <button id="crea">Crea i valori</button>
+  <p id="errore" role="alert"></p>
+</form>
+<div id="esito" hidden>
+  <p>Copia ogni valore su Cloudflare, nel segreto con lo stesso nome.</p>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esa = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+const caso = (n) => crypto.getRandomValues(new Uint8Array(n));
+
+// Deve restare identica a impronta() in src/lib/sessione.ts
+async function impronta(password, sale) {
+  let dati = new TextEncoder().encode(password);
+  for (let i = 0; i < 2; i++) {
+    const chiave = await crypto.subtle.importKey('raw', dati, 'PBKDF2', false, ['deriveBits']);
+    dati = await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: sale, iterations: 100000, hash: 'SHA-256' }, chiave, 256);
+  }
+  return esa(dati);
+}
+
+$('modulo').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const p = $('p1').value;
+  $('errore').textContent = p.length < 12 ? 'La password deve avere almeno 12 caratteri.'
+    : p !== $('p2').value ? 'Le due password non coincidono.' : '';
+  if ($('errore').textContent) return;
+  const sale = caso(16);
+  const valori = {
+    PASSWORD_HASH: esa(sale) + ':' + (await impronta(p, sale)),
+    SESSION_SECRET: esa(caso(32)),
+    CRON_SEGRETO: esa(caso(32)),
+  };
+  $('esito').querySelectorAll('.voce').forEach((v) => v.remove());
+  for (const [nome, valore] of Object.entries(valori)) {
+    const voce = document.createElement('div');
+    voce.className = 'voce';
+    voce.innerHTML = `<label for="${nome}">${nome}</label><div class="riga"><input id="${nome}" readonly><button type="button">Copia</button></div>`;
+    const campo = voce.querySelector('input');
+    const tasto = voce.querySelector('button');
+    campo.value = valore;
+    tasto.onclick = async () => {
+      campo.select();
+      try { await navigator.clipboard.writeText(valore); } catch { document.execCommand('copy'); }
+      tasto.textContent = 'Copiato';
+    };
+    $('esito').append(voce);
+  }
+  $('esito').hidden = false;
+  $('p1').value = $('p2').value = '';
+});
+</script>
+</body>
+</html>
