@@ -75,3 +75,8 @@ export async function ricorda(elenco: Riconoscibile[]): Promise<void> {
   const nuove = tutte.filter((k) => !note.has(k));
   if (nuove.length) await db.memoria.createMany({ data: nuove.map((chiave) => ({ chiave })) });
 }
+
+/** Vero se l'indirizzo e' di un'azienda gia' proposta, anche se poi eliminata. */
+export async function emailConosciuta(email: string): Promise<boolean> {
+  return (await conosciute([await impronta(`email:${email.toLowerCase()}`)])).size > 0;
+}

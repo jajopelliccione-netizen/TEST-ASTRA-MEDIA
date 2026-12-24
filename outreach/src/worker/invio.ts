@@ -18,6 +18,7 @@
 import { db } from '@/lib/db';
 import { cosaMancaPerLegge } from './email';
 import { linkDisiscrizione } from './disiscrizione';
+import { emailConosciuta } from './memoria';
 import { sincronizzaSoppressioni } from './soppressioni';
 
 export type EsitoInvio =
@@ -103,6 +104,83 @@ export async function motiviPerNonInviare(
   return motivi;
 }
 
+/** L'unico punto da cui un'email esce davvero, prova compresa. */
+async function consegna({
+  destinatario,
+  oggetto,
+  corpo,
+  rispostaA,
+}: {
+  destinatario: string;
+  oggetto: string;
+  corpo: string;
+  rispostaA?: string | null;
+}): Promise<{ messageId: string | null } | { errore: string }> {
+  const mittenteEmail = process.env.MITTENTE_EMAIL!;
+  const mittenteNome = process.env.MITTENTE_NOME || 'Astra Agency';
+  const rispondiA = process.env.REPLY_TO;
+  const disiscrizione = await linkDisiscrizione(destinatario);
+  const risposta = await fetch(API_BREVO, {
+    method: 'POST',
+    headers: {
+      'api-key': process.env.BREVO_API_KEY!,
+      'content-type': 'application/json',
+      accept: 'application/json',
+    },
+    body: JSON.stringify({
+      sender: { name: mittenteNome, email: mittenteEmail },
+      to: [{ email: destinatario }],
+      ...(rispondiA ? { replyTo: { email: rispondiA, name: mittenteNome } } : {}),
+      subject: oggetto,
+      textContent: corpo,
+      headers: {
+        // Fa comparire il pulsante "Annulla iscrizione" dentro Gmail,
+        // accanto al mittente: chi lo usa non preme "Spam". Il link e'
+        // personalizzato, altrimenti Gmail manderebbe la richiesta e non
+        // succederebbe niente.
+        ...(rispostaA ? { 'In-Reply-To': rispostaA, References: rispostaA } : {}),
+        'List-Unsubscribe': `<${disiscrizione}>`,
+        'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+      },
+    }),
+  });
+
+  if (!risposta.ok) {
+    const dettaglio = await risposta.text().catch(() => '');
+    return { errore: `Brevo ha rifiutato l'invio (${risposta.status}). ${dettaglio.slice(0, 200)}` };
+  }
+  return { messageId: ((await risposta.json().catch(() => ({}))) as { messageId?: string }).messageId ?? null };
+}
+
+const PROVE_AL_GIORNO = 5;
+
+/**
+ * Una prova vera, anche con INVIO_ATTIVO spento: la bozza arriva all'indirizzo
+ * di chi usa il pannello. Mai a un'azienda dell'elenco, e nessuno risulta contattato.
+ */
+export async function inviaProva(destinatario: string, bozzaId: string): Promise<{ ok: true } | { errore: string }> {
+  const email = destinatario.trim().toLowerCase();
+  const inizioGiorno = new Date();
+  inizioGiorno.setHours(0, 0, 0, 0);
+  const [bozza, azienda, ricordata, prove] = await Promise.all([
+    db.bozzaEmail.findUnique({ where: { id: bozzaId } }),
+    db.lead.findFirst({ where: { email }, select: { id: true } }),
+    emailConosciuta(email),
+    db.eventoLog.count({ where: { tipo: 'PROVA_VERA', creatoIl: { gte: inizioGiorno } } }),
+  ]);
+  if (!bozza) return { errore: 'Bozza non trovata: ricarica la pagina.' };
+  if (azienda || ricordata) return { errore: 'È l’indirizzo di un’azienda dell’elenco: per la prova usa il tuo.' };
+  if (prove >= PROVE_AL_GIORNO) return { errore: `Massimo ${PROVE_AL_GIORNO} prove al giorno.` };
+
+  const motivi = await motiviPerNonInviare(email, bozza.corpo, { risposta: true });
+  if (motivi.length) return { errore: motivi.join(' ') };
+
+  // Contata prima di spedire; l'indirizzo non si conserva
+  await db.eventoLog.create({ data: { tipo: 'PROVA_VERA', dettaglio: bozza.oggetto } });
+  const esito = await consegna({ destinatario: email, oggetto: bozza.oggetto, corpo: bozza.corpo });
+  return 'errore' in esito ? esito : { ok: true };
+}
+
 /**
  * Consegna l'email e registra il messaggio.
  * Registra anche quando e' simulata, cosi' la conversazione in dashboard e'
@@ -125,50 +203,16 @@ export async function inviaEmail(opzioni: {
 
   const mittenteEmail = process.env.MITTENTE_EMAIL!;
   const mittenteNome = process.env.MITTENTE_NOME || 'Astra Agency';
-  const rispondiA = process.env.REPLY_TO;
   const simulato = !invioAttivo();
   let messageId: string | null = null;
 
   if (!simulato) {
-    const disiscrizione = await linkDisiscrizione(destinatario);
-    const risposta = await fetch(API_BREVO, {
-      method: 'POST',
-      headers: {
-        'api-key': process.env.BREVO_API_KEY!,
-        'content-type': 'application/json',
-        accept: 'application/json',
-      },
-      body: JSON.stringify({
-        sender: { name: mittenteNome, email: mittenteEmail },
-        to: [{ email: destinatario }],
-        ...(rispondiA ? { replyTo: { email: rispondiA, name: mittenteNome } } : {}),
-        subject: oggetto,
-        textContent: corpo,
-        headers: {
-          // Fa comparire il pulsante "Annulla iscrizione" dentro Gmail,
-          // accanto al mittente: chi lo usa non preme "Spam". Il link e'
-          // personalizzato, altrimenti Gmail manderebbe la richiesta e non
-          // succederebbe niente.
-          ...(rispostaA ? { 'In-Reply-To': rispostaA, References: rispostaA } : {}),
-          'List-Unsubscribe': `<${disiscrizione}>`,
-          'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
-        },
-      }),
-    });
-
-    if (!risposta.ok) {
-      const dettaglio = await risposta.text().catch(() => '');
-      await db.eventoLog.create({
-        data: { leadId, tipo: 'INVIO_FALLITO', dettaglio: `${risposta.status}: ${dettaglio.slice(0, 300)}` },
-      });
-      return {
-        ok: false,
-        motivo: `Brevo ha rifiutato l'invio (${risposta.status}). ${dettaglio.slice(0, 200)}`,
-        bloccante: true,
-      };
+    const esito = await consegna({ destinatario, oggetto, corpo, rispostaA });
+    if ('errore' in esito) {
+      await db.eventoLog.create({ data: { leadId, tipo: 'INVIO_FALLITO', dettaglio: esito.errore } });
+      return { ok: false, motivo: esito.errore, bloccante: true };
     }
-
-    messageId = ((await risposta.json().catch(() => ({}))) as { messageId?: string }).messageId ?? null;
+    messageId = esito.messageId;
   }
 
   await db.messaggio.create({

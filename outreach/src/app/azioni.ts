@@ -11,6 +11,7 @@ import { ricorda } from '@/worker/memoria';
 import { decidi } from '@/worker/risposte';
 import { PREFISSO_RICHIESTA } from '@/worker/impara';
 import { imparaCorrezione, spedisciBozza } from '@/worker/spedisci';
+import { inviaProva } from '@/worker/invio';
 import { generaEmail, riscrivi } from '@/worker/email';
 
 /** Scrive una riga nel diario. Non deve mai far fallire l'azione principale. */
@@ -294,6 +295,11 @@ export async function approvaBozza(form: FormData) {
   revalidatePath('/approvazioni');
   revalidatePath('/');
   revalidatePath(`/lead/${bozza.leadId}`);
+}
+
+/** «Mandala a me»: la prova vera, solo verso l'indirizzo scritto nel riquadro. */
+export async function provaVera(_prima: unknown, form: FormData): Promise<{ ok: true } | { errore: string }> {
+  return inviaProva(testo(form, 'email'), testo(form, 'id'));
 }
 
 /** Una bozza toccata dal titolare non viene piu' riscritta da sola. */

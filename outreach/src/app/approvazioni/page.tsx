@@ -1,6 +1,7 @@
 import { db } from '@/lib/db';
 import { leggiJson } from '@/lib/util';
 import { AdattaBozze } from '@/componenti/AdattaBozze';
+import { ProvaVera } from '@/componenti/ProvaVera';
 import { SchedaInvio, type DatiScheda } from '@/componenti/SchedaInvio';
 import { serveAdattare } from '@/worker/adatta';
 import { motiviPerNonInviare, inviateOggi } from '@/worker/invio';
@@ -68,11 +69,13 @@ export default async function DaInviare() {
 
       {!invioVero && (
         <div className="avviso info">
-          <strong>Modalità prova.</strong> `INVIO_ATTIVO` non è `true`, quindi le email vengono
-          registrate come se fossero partite ma <strong>non raggiungono nessuno</strong>. Serve a
-          provare tutto il giro in sicurezza. Mettilo a `true` nel `.env` solo dopo aver
-          configurato SPF, DKIM, DMARC e la pagina di disiscrizione.
+          <strong>Invio vero spento.</strong> Se premi «Invia email» l&apos;azienda risulta contattata ma{' '}
+          <strong>non riceve niente</strong>. Per vedere un&apos;email arrivare davvero usa il riquadro qui sotto.
         </div>
+      )}
+
+      {!invioVero && schede.length > 0 && (
+        <ProvaVera bozze={schede.map((d) => ({ id: d.bozzaId, nome: d.ragioneSociale }))} />
       )}
 
       <AdattaBozze serve={serve} />
