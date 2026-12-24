@@ -49,7 +49,7 @@ outreach/
 │       ├── db.ts         client Prisma
 │       ├── tipi.ts       valori ammessi ed etichette (fonte di verità)
 │       └── util.ts       link WhatsApp, date, fasce orarie
-└── worker/               ← da fare: ricerca, analisi, invio, lettura risposte
+└── worker/               ricerca, analisi, invio, ciclo automatico (da fare: lettura risposte)
 ```
 
 **Perché tutto in TypeScript invece di Python per i worker**: dashboard e
@@ -130,7 +130,8 @@ npm run db:online      # rimettilo su Postgres prima di pubblicare
 
 | # | Passo del flusso | Stato |
 |---|------------------|-------|
-| 1 | Ricerca lead (Maps / Pagine Gialle / Facebook Ads) | da fare — intanto si inseriscono a mano |
+| 1 | Ricerca lead | ✅ fatto su OpenStreetMap (`src/worker/ricerca.ts`) |
+| 1b | Ciclo automatico senza approvazione | ✅ fatto — spento da `AUTOMATICO_ATTIVO` |
 | 2 | Analisi del sito (esiste? quanto è messo male?) | ✅ fatto |
 | 3 | Generazione email su misura | ✅ fatto (LLM, con modello interno di riserva) |
 | 3b | Approvazione manuale prima dell'invio | ✅ fatto |
@@ -169,6 +170,26 @@ controllo va ripetuto anche al momento dell'invio, quando il worker esisterà.
 **Numeri di telefono validati.** `numeroPerWhatsapp()` restituisce `null` se il
 numero non è un cellulare italiano plausibile, così il bottone non compare
 invece di aprire una chat verso un numero inesistente.
+
+### Ciclo automatico
+
+`netlify/functions/ciclo-automatico.mts` chiama `/api/ciclo` ogni mezz'ora nei
+giorni feriali. Ogni giro cerca una zona di `RICERCA_ZONE` se la coda è vuota e
+manda `INVII_PER_GIRO` email. Tocca solo i lead trovati da lui: quelli inseriti
+a mano restano da approvare.
+
+- **Resa bassa.** A Bari, su sei settori, 390 attività senza sito indicato e
+  solo 12 con un'email. Servono molte città.
+- **Overpass è spesso sovraccarico**: una ricerca può fallire più volte di fila,
+  il giro dopo riprova.
+- **Un lead simulato risulta "inviato"**: per le prove usa un database a parte.
+
+### Consenso: da risolvere prima di accendere `INVIO_ATTIVO`
+
+L'art. 130 del Codice Privacy chiede il **consenso preventivo** per le email
+promozionali, anche verso le aziende. Che l'indirizzo sia pubblico non basta, e
+il «legittimo interesse» usato come valore di difetto in `baseGiuridica` non
+copre questo caso. Disiscrizione e informativa servono, ma non lo sostituiscono.
 
 ### GDPR: cosa è già previsto e cosa manca
 

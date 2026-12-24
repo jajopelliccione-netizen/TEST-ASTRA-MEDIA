@@ -60,10 +60,11 @@ export const COLORE_STATO: Record<StatoLead, string> = {
   NON_CONTATTABILE: '#FF2D78',
 };
 
-export const FONTI = ['MANUALE', 'GOOGLE_MAPS', 'PAGINE_GIALLE', 'FACEBOOK_ADS'] as const;
+export const FONTI = ['MANUALE', 'OSM', 'GOOGLE_MAPS', 'PAGINE_GIALLE', 'FACEBOOK_ADS'] as const;
 export type Fonte = (typeof FONTI)[number];
 export const ETICHETTA_FONTE: Record<Fonte, string> = {
   MANUALE: 'Inserito a mano',
+  OSM: 'OpenStreetMap',
   GOOGLE_MAPS: 'Google Maps',
   PAGINE_GIALLE: 'Pagine Gialle',
   FACEBOOK_ADS: 'Facebook Ads Library',

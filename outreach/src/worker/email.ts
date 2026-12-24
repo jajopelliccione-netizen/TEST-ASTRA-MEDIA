@@ -207,3 +207,24 @@ ${a.problemi.map((p) => `- ${p}`).join('\n')}`;
 export async function generaEmail(lead: DatiEmail, a: EsitoAnalisi): Promise<EmailGenerata> {
   return (await generaConGroq(lead, a)) ?? (await generaDaModello(lead, a));
 }
+
+/**
+ * Email per i lead trovati in automatico su OpenStreetMap. Nessuno ha
+ * verificato che il sito manchi davvero, quindi il testo dice solo quello che
+ * sappiamo. Niente LLM: qui non rilegge nessuno, e un modello potrebbe
+ * trasformare "non e' indicato" in "non avete".
+ */
+export async function generaEmailDaOsm(lead: DatiEmail): Promise<EmailGenerata> {
+  const corpo = `Buongiorno,
+
+ho trovato ${lead.ragioneSociale} su OpenStreetMap, la mappa libera usata da molte app, e nella scheda non è indicato un sito web.
+
+Se il sito ce l'avete già, ignori pure questa email. Se invece non c'è, è quello di cui mi occupo: faccio siti per attività come la sua.
+
+Se le va, in una call di venti minuti le faccio vedere cosa servirebbe e quanto costerebbe. Senza impegno.
+
+${process.env.MITTENTE_NOME || 'Astra Agency'}
+${await piePagina(lead.email)}`;
+
+  return { oggetto: `Una domanda sul sito di ${lead.ragioneSociale}`, corpo, modello: 'modello-osm' };
+}
