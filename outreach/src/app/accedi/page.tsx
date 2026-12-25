@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
+import logo from '@/app/marchio/logo.png';
 import { NOME_COOKIE, passwordCorretta, creaSessione, sessioneValida } from '@/lib/sessione';
 
 export const dynamic = 'force-dynamic';
@@ -40,7 +41,8 @@ export default async function Accedi({
   return (
     <div className="schermata-accesso">
       <form action={entra} className="riquadro">
-        <h1>Astra</h1>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={logo.src} width={logo.width} height={logo.height} alt="Astra" />
 
         {!configurata ? (
           <div className="avviso pericolo">

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { db } from '@/lib/db';
+import logo from '@/app/marchio/logo.png';
 import { Voci } from './Voci';
 import { NOME_COOKIE, sessioneValida } from '@/lib/sessione';
 
@@ -35,7 +36,8 @@ export async function Nav() {
   return (
     <header className="nav">
       <Link href="/" className="marchio">
-        Astra
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={logo.src} width={logo.width} height={logo.height} alt="Astra" />
       </Link>
       <Voci daApprovare={daApprovare} risposte={risposteAperte} />
       <Link href="/lead/nuovo" className="piu" aria-label="Aggiungi un cliente" title="Aggiungi un cliente">
