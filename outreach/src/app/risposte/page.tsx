@@ -3,6 +3,8 @@ import { db } from '@/lib/db';
 import { fissaCall, escludiContatto, riprendiCliente } from '@/app/azioni';
 import { SchedaRisposta } from '@/componenti/SchedaRisposta';
 import { COLORE_INTERESSE, type LivelloInteresse, type Fascia } from '@/lib/tipi';
+import { giornoEOra } from '@/lib/quando';
+import { uscite } from '@/worker/auto';
 import { dataLeggibile, leggiJson, linkWhatsapp, orariProposti } from '@/lib/util';
 
 export const dynamic = 'force-dynamic';
@@ -25,6 +27,8 @@ export default async function Risposte() {
   // La replica si mostra solo sotto l'ultimo messaggio di ogni azienda
   const ultimo = new Map<string, string>();
   for (const m of messaggi) if (!ultimo.has(m.leadId)) ultimo.set(m.leadId, m.id);
+
+  const coda = messaggi.some((m) => m.lead.bozze[0]?.modelloLlm?.startsWith('auto:')) ? await uscite() : null;
 
   const daGuardare = messaggi.filter((m) => m.estrazione?.richiedeAttenzione).length;
 
@@ -142,8 +146,13 @@ export default async function Risposte() {
 
                     {replica?.modelloLlm?.startsWith('auto:') && (
                       <div className="avviso info" style={{ marginTop: 14 }}>
-                        <strong>La manda lui</strong> nel prossimo orario di lavoro. Puoi inviarla prima tu, anche
-                        corretta, oppure{' '}
+                        <strong>La manda lui</strong>{' '}
+                        {coda && 'quando' in coda && coda.quando.has(replica.id)
+                          ? `${giornoEOra(coda.quando.get(replica.id)!)}: aspetta un po’ apposta, come farebbe una persona.`
+                          : coda && 'ferma' in coda
+                            ? `appena si può: ora è ferma perché ${coda.ferma}.`
+                            : 'nel prossimo orario di lavoro.'}{' '}
+                        Puoi inviarla prima tu, anche corretta, oppure{' '}
                         <form action={riprendiCliente} style={{ display: 'inline' }}>
                           <input type="hidden" name="leadId" value={m.leadId} />
                           <button className="btn piccolo" type="submit">

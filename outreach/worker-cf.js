@@ -5,7 +5,8 @@
 import app from './.open-next/worker.js';
 import { leggiPosta } from './posta.js';
 
-const OGNI_DIECI_MINUTI = '*/10 * * * *';
+// Non in punto: le risposte che partono da qui devono avere orari da persona
+const OGNI_DIECI_MINUTI = '7,17,27,37,47,57 * * * *';
 
 export default {
   fetch: app.fetch,
@@ -26,11 +27,15 @@ export default {
     };
 
     if (evento.cron !== OGNI_DIECI_MINUTI) return chiama('/api/ciclo');
-    // Le bozze seguono le correzioni; se non riesce, la posta si legge lo stesso
-    ctx.waitUntil(chiama('/api/stile').catch((e) => console.error(String(e))));
-    const esito = await leggiPosta(env, (grezza) =>
-      chiama('/api/posta', Uint8Array.from(grezza, (c) => c.charCodeAt(0))),
-    );
+    // Prima la posta: se il cliente ha riscritto, la vecchia replica non parte piu'
+    let esito;
+    try {
+      esito = await leggiPosta(env, (grezza) =>
+        chiama('/api/posta', Uint8Array.from(grezza, (c) => c.charCodeAt(0))),
+      );
+    } finally {
+      await chiama('/api/stile').catch((e) => console.error(String(e)));
+    }
     console.log('posta:', esito);
   },
 };

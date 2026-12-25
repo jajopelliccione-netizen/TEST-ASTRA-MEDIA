@@ -62,7 +62,7 @@ export async function cicloAutomatico({ budgetMs = 22_000 } = {}): Promise<Resoc
     return { ...r, motivo: 'AUTOMATICO_ATTIVO non è "true".' };
   const scadenza = Date.now() + budgetMs;
   // Prima chi aspetta una risposta. Se c'era qualcosa, la ricerca aspetta il giro dopo
-  const partite = await lavoraCoda().catch((e) => {
+  const partite = await lavoraCoda('prime').catch((e) => {
     console.error('coda:', e instanceof Error ? e.message : e);
     return 0;
   });

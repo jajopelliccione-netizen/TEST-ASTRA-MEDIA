@@ -7,7 +7,7 @@
  */
 import { db } from '@/lib/db';
 import { adessoInItalia, festivo, giornoSettimana, momentoAdatto } from '@/lib/calendario';
-import { prevedi } from '@/lib/quando';
+import { partenza, prevedi } from '@/lib/quando';
 import { inviateOggi } from './invio';
 import { spedisciBozza } from './spedisci';
 
@@ -46,10 +46,9 @@ export const affida = (leadId: string) =>
   db.impostazione.upsert({ where: { chiave: chiaveLead(leadId) }, create: { chiave: chiaveLead(leadId), valore: 'si' }, update: {} });
 export const riprendi = (leadId: string) => db.impostazione.deleteMany({ where: { chiave: chiaveLead(leadId) } });
 
-/** Le mezz'ore libere per una call, da domani in poi ("2026-12-29T10:00", ora italiana). */
-export async function orariLiberi(c: ConfigAuto): Promise<string[]> {
+/** Le mezz'ore libere per una call, dal giorno dopo `oggi` in poi ("2026-12-29T10:00", ora italiana). */
+export async function orariLiberi(c: ConfigAuto, oggi = adessoInItalia().giorno): Promise<string[]> {
   if (!c.giorni.length) return [];
-  const oggi = adessoInItalia().giorno;
   const occupate = await db.call.findMany({
     where: { stato: { not: 'ANNULLATA' }, inizio: { gte: new Date(`${oggi}T00:00:00Z`) } },
     select: { inizio: true, durataMin: true },
@@ -128,30 +127,37 @@ export async function troppeRepliche(leadId: string): Promise<boolean> {
   return (await db.bozzaEmail.count({ where: { leadId, stato: 'APPROVATA', modelloLlm: { startsWith: 'auto:' } } })) >= MAX_REPLICHE;
 }
 
+const azioneDi = (b: { modelloLlm: string | null }) => (b.modelloLlm ?? '').split(':')[1];
+
 /**
- * Spedisce cio' che e' pronto per i clienti affidati: le risposte e una prima
- * email per giro. Solo con l'invio vero acceso: una prova segnerebbe come
- * contattati clienti che non hanno ricevuto niente.
+ * Spedisce cio' che e' pronto per i clienti affidati, una email per giro: le
+ * prime ogni mezz'ora, le risposte ogni dieci minuti e solo dopo la loro attesa.
+ * Solo con l'invio vero acceso: una prova segnerebbe come contattati clienti che
+ * non hanno ricevuto niente.
  */
-export async function lavoraCoda(): Promise<number> {
+export async function lavoraCoda(quali: 'prime' | 'risposte'): Promise<number> {
   if (String(process.env.INVIO_ATTIVO).toLowerCase() !== 'true' || !momentoAdatto()) return 0;
   const c = await leggiAuto();
   if (!c.acceso) return 0;
 
-  const pieno = (await inviateOggi()) >= (Number(process.env.INVII_MAX_GIORNO) || 25);
-  const [repliche, prime] = await Promise.all([
-    db.bozzaEmail.findMany({
-      where: { stato: 'RISPOSTA_PRONTA', modelloLlm: { startsWith: 'auto:' } },
-      orderBy: { creataIl: 'asc' },
-      take: 3,
-      include: { lead: true },
-    }),
-    pieno ? [] : db.bozzaEmail.findMany({ where: { stato: 'IN_CODA' }, orderBy: { decisaIl: 'asc' }, take: 1, include: { lead: true } }),
-  ]);
+  const adesso = new Date();
+  let pronte;
+  if (quali === 'risposte') {
+    pronte = (
+      await db.bozzaEmail.findMany({
+        where: { stato: 'RISPOSTA_PRONTA', modelloLlm: { startsWith: 'auto:' } },
+        orderBy: { creataIl: 'asc' },
+        take: 50,
+        include: { lead: true },
+      })
+    ).filter((b) => partenza(b.id, azioneDi(b), b.creataIl) <= adesso);
+  } else {
+    if ((await inviateOggi()) >= (Number(process.env.INVII_MAX_GIORNO) || 25)) return 0;
+    pronte = await db.bozzaEmail.findMany({ where: { stato: 'IN_CODA' }, orderBy: { decisaIl: 'asc' }, take: 1, include: { lead: true } });
+  }
 
   let partite = 0;
-  // Due per giro: il piano gratuito limita le operazioni sul database
-  for (const b of [...repliche, ...prime].slice(0, 2)) {
+  for (const b of pronte.slice(0, 1)) {
     if (!(await affidato(b.leadId)) || ['NON_CONTATTABILE', 'SCARTATO', 'CLIENTE'].includes(b.lead.stato)) continue;
     const [, azione, ...resto] = (b.modelloLlm ?? '').split(':');
     const orario = azione === 'CALL' ? resto.join(':') : null;
@@ -200,7 +206,7 @@ export async function uscite(): Promise<{ ferma: string } | { quando: Map<string
     db.bozzaEmail.findMany({
       where: { stato: 'RISPOSTA_PRONTA', modelloLlm: { startsWith: 'auto:' }, ...spedibile },
       orderBy: { creataIl: 'asc' },
-      select: { id: true },
+      select: { id: true, modelloLlm: true, creataIl: true },
       take: 200,
     }),
     db.bozzaEmail.findMany({
@@ -213,7 +219,7 @@ export async function uscite(): Promise<{ ferma: string } | { quando: Map<string
   ]);
   return {
     quando: prevedi({
-      risposte: risposte.map((b) => b.id),
+      risposte: risposte.map((b) => ({ id: b.id, dal: partenza(b.id, azioneDi(b), b.creataIl) })),
       prime: prime.map((b) => b.id),
       giaOggi,
       tetto: Number(process.env.INVII_MAX_GIORNO) || 25,

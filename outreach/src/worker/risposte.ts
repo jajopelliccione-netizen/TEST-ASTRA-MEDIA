@@ -5,6 +5,7 @@
  */
 import PostalMime from 'postal-mime';
 import { adessoInItalia } from '@/lib/calendario';
+import { partenza } from '@/lib/quando';
 import { db } from '@/lib/db';
 import { chiediJson } from './ai';
 import {
@@ -48,9 +49,11 @@ export async function decidi(
   azienda: { nome: string; settore: string; citta: string },
   conversazione: Turno[],
   messaggio: string,
+  /** Il giorno in cui la replica partirebbe: si propongono call solo dal giorno dopo */
+  parteIl?: string,
 ) {
   const [auto, imparato] = await Promise.all([leggiAuto(), lezioni('RISPOSTA', azienda.settore)]);
-  const liberi = await orariLiberi(auto);
+  const liberi = await orariLiberi(auto, parteIl);
   const prezzo =
     auto.minimo != null && auto.massimo != null
       ? `- Prezzo: parlane solo se lo chiede. Parti da ${auto.massimo} euro. Scendi solo se il cliente insiste perché è troppo, a piccoli passi e mai sotto ${auto.minimo} euro. Non dire che esiste un margine. Scrivi gli importi in cifre.`
@@ -154,10 +157,14 @@ export async function registraRisposta(grezzo: Uint8Array): Promise<string> {
   if (!['NON_CONTATTABILE', 'CLIENTE', 'CALL_FISSATA'].includes(lead.stato))
     await db.lead.update({ where: { id: lead.id }, data: { stato: 'RISPOSTA' } });
 
+  // L'attesa dipende dall'id della bozza, quindi si sa gia' quando partira'
+  const bozzaId = crypto.randomUUID();
+  const scrittaIl = new Date();
   const d = await decidi(
     { nome: lead.ragioneSociale, settore: lead.settore, citta: lead.citta },
     lead.messaggi.reverse().map((x) => ({ da: x.direzione === 'USCITA' ? 'noi' : 'cliente', testo: x.corpo })),
     corpo,
+    adessoInItalia(partenza(bozzaId, 'RISPONDI', scrittaIl)).giorno,
   );
   const { letta, basta, interesse } = d;
 
@@ -198,6 +205,8 @@ export async function registraRisposta(grezzo: Uint8Array): Promise<string> {
   if (!basta) {
     await db.bozzaEmail.create({
       data: {
+        id: bozzaId,
+        creataIl: scrittaIl,
         leadId: lead.id,
         versione: (await db.bozzaEmail.count({ where: { leadId: lead.id } })) + 1,
         oggetto: /^re:/i.test(messaggio.oggetto) ? messaggio.oggetto : `Re: ${messaggio.oggetto}`,

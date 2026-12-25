@@ -170,6 +170,8 @@ cliente (`src/worker/auto.ts`) finché fissa una call o riceve un numero WhatsAp
 - **Ogni dieci minuti** (`posta.js`): legge `IMAP_USER` in sola lettura e porta in
   «Risposte» solo le email dei contatti a cui abbiamo scritto. Serve il segreto
   `IMAP_PASSWORD`; senza, non fa niente.
+  Poi manda le risposte pronte: ognuna aspetta 45-150 minuti (`src/lib/quando.ts`),
+  e i giri sono ai minuti 7, 17, 27… per non scrivere mai in punto.
 
 Le email le scrive Groq se c'è il segreto `GROQ_API_KEY`, con Workers AI di riserva; le
 risposte dei clienti le legge solo Workers AI. Ogni correzione conta dalla email dopo
