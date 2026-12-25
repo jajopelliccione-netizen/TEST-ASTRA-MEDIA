@@ -1,6 +1,6 @@
 import { db } from '@/lib/db';
 import { cambiaRegola, dimenticaCorrezione, salvaStile } from '@/app/azioni';
-import { AdattaBozze } from '@/componenti/AdattaBozze';
+import { ChiediAdattamento } from '@/componenti/Sfondo';
 import { serveAdattare } from '@/worker/adatta';
 import { dataLeggibile } from '@/lib/util';
 import { andamento, richiestaDi } from '@/worker/impara';
@@ -39,7 +39,7 @@ export default async function Imparato() {
         anche le reazioni dei clienti. Prezzi e invii restano tuoi.
       </p>
 
-      <AdattaBozze serve={serve} rinfresca />
+      <ChiediAdattamento serve={serve} rinfresca />
 
       <div className="riquadro">
         <h2>Riassunto: come vuoi i messaggi</h2>

@@ -862,3 +862,28 @@ p.aiuto {
 p.aiuto + .btn {
   margin-top: 12px;
 }
+
+/* Avvisi e lavoro in corso: sopra la pagina, senza spostarla */
+.in-basso {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 30;
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+  max-width: min(420px, calc(100vw - 36px));
+  pointer-events: none;
+}
+.in-basso .avviso {
+  margin: 0;
+  background-color: var(--bg3);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+.in-basso .pillola {
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: var(--bg3);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 0.78rem;
+}

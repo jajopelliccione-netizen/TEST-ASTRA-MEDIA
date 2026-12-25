@@ -1,8 +1,9 @@
 import { db } from '@/lib/db';
 import { leggiJson } from '@/lib/util';
-import { AdattaBozze } from '@/componenti/AdattaBozze';
+import { ChiediAdattamento } from '@/componenti/Sfondo';
 import { ProvaVera } from '@/componenti/ProvaVera';
-import { SchedaInvio, type DatiScheda } from '@/componenti/SchedaInvio';
+import { ListaSchede } from '@/componenti/ListaSchede';
+import type { DatiScheda } from '@/componenti/SchedaInvio';
 import { serveAdattare } from '@/worker/adatta';
 import { motiviPerNonInviare, inviateOggi } from '@/worker/invio';
 
@@ -78,7 +79,7 @@ export default async function DaInviare() {
         <ProvaVera bozze={schede.map((d) => ({ id: d.bozzaId, nome: d.ragioneSociale }))} />
       )}
 
-      <AdattaBozze serve={serve} />
+      <ChiediAdattamento serve={serve} />
 
       <div className="contatore-invii">
         <span>
@@ -104,16 +105,14 @@ export default async function DaInviare() {
           </div>
         </div>
       ) : (
-        <div style={{ display: 'grid', gap: 16 }}>
-          {schede.map((d) => (
-            <SchedaInvio key={d.bozzaId} d={d} />
-          ))}
+        <>
+          <ListaSchede schede={schede} altre={inTutto - schede.length} />
           {inTutto > schede.length && (
-            <a className="btn" href="/approvazioni">
-              Aggiorna: ce ne sono altre {inTutto - schede.length} dopo queste
-            </a>
+            <p className="secondario" style={{ marginTop: 14 }}>
+              Altre {inTutto - schede.length} dopo queste: arrivano da sole man mano che decidi.
+            </p>
           )}
-        </div>
+        </>
       )}
     </>
   );

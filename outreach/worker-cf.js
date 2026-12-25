@@ -26,6 +26,8 @@ export default {
     };
 
     if (evento.cron !== OGNI_DIECI_MINUTI) return chiama('/api/ciclo');
+    // Le bozze seguono le correzioni; se non riesce, la posta si legge lo stesso
+    ctx.waitUntil(chiama('/api/stile').catch((e) => console.error(String(e))));
     const esito = await leggiPosta(env, (grezza) =>
       chiama('/api/posta', Uint8Array.from(grezza, (c) => c.charCodeAt(0))),
     );

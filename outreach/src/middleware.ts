@@ -13,7 +13,7 @@ export async function middleware(request: NextRequest) {
 
   // Queste rotte le chiamano i lavori pianificati, che non hanno un cookie di
   // sessione: si difendono da sole con CRON_SEGRETO.
-  if (percorso === '/api/ciclo' || percorso === '/api/posta') return NextResponse.next();
+  if (['/api/ciclo', '/api/posta', '/api/stile'].includes(percorso)) return NextResponse.next();
 
   if (await sessioneValida(request.cookies.get(NOME_COOKIE)?.value)) {
     return NextResponse.next();

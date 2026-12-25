@@ -2,7 +2,7 @@
 
 import { useActionState, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BOZZA_ADATTATA, correzioneFatta, type BozzaAdattata } from './AdattaBozze';
+import { avvisa, BOZZA_ADATTATA, correzioneFatta, type BozzaAdattata } from './Sfondo';
 import { momentoAdatto } from '@/lib/calendario';
 import { RigheConLink } from './RigheConLink';
 import { affidaCliente, approvaEInvia, riscriviBozza, salvaCorrezione, scartaAzienda } from '@/app/azioni';
@@ -63,7 +63,7 @@ async function azioneRiscrivi(_precedente: Risultato, form: FormData): Promise<R
   }
 }
 
-export function SchedaInvio({ d }: { d: DatiScheda }) {
+export function SchedaInvio({ d, decisa }: { d: DatiScheda; decisa: (id: string) => void }) {
   const [esitoInvio, invia, inviando] = useActionState<Risultato, FormData>(azioneInvia, null);
   const [esitoAffida, affida, affidando] = useActionState<Risultato, FormData>(azioneAffida, null);
   const esito = esitoInvio?.ok ? esitoInvio : esitoAffida?.ok ? esitoAffida : (esitoInvio ?? esitoAffida);
@@ -73,13 +73,11 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
   // L'ultimo testo salvato: quello del server, riscritto, adattato o corretto a mano
   const [testo, setTesto] = useState({ oggetto: d.oggetto, corpo: d.corpo });
   const [conferma, setConferma] = useState(false);
-  const [nota, setNota] = useState<string | null>(null);
   const { oggetto, corpo } = testo;
 
   useEffect(() => {
     if (!esitoRiscrivi?.ok) return;
     setTesto({ oggetto: esitoRiscrivi.oggetto!, corpo: esitoRiscrivi.corpo! });
-    setNota(null);
   }, [esitoRiscrivi]);
 
   const campi = () => ({
@@ -95,7 +93,6 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
       if (n.id !== d.bozzaId || !c.testo || c.testo.value !== corpo || c.ogg?.value !== oggetto) return;
       if (document.activeElement === c.testo || document.activeElement === c.ogg) return;
       setTesto({ oggetto: n.oggetto, corpo: n.corpo });
-      setNota('Adattata al tuo stile.');
     };
     window.addEventListener(BOZZA_ADATTATA, adattata);
     return () => window.removeEventListener(BOZZA_ADATTATA, adattata);
@@ -112,45 +109,48 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
     form.set('corpo', mio.corpo);
     try {
       const r = await salvaCorrezione(form);
-      if ('errore' in r) return setNota(r.errore);
+      if ('errore' in r) return avvisa(r.errore, true);
       setTesto(mio);
-      setNota('Correzione salvata: la uso anche per le altre.');
+      avvisa('Correzione salvata.');
       correzioneFatta();
     } catch {
-      setNota('Correzione non salvata: il server non ha risposto. Tocca di nuovo il testo per riprovare.');
+      avvisa('Correzione non salvata: il server non ha risposto. Tocca di nuovo il testo per riprovare.', true);
     }
   }
 
-  if (esitoScarta?.ok)
-    return (
-      <div className="riquadro">
-        <div className="avviso info" style={{ marginBottom: 0 }}>
-          {d.ragioneSociale} scartata: non te la propongo più.
-        </div>
-      </div>
-    );
+  // Approvare e scartare non aspettano il server: la scheda sparisce subito e
+  // torna, col testo com'era, solo se qualcosa e' andato storto.
+  const via = affidando || scartando || Boolean(esito?.ok || esitoScarta?.ok);
 
-
-  if (esito?.ok) {
-    return (
-      <div className="riquadro">
-        <div className="avviso ok-invio" style={{ marginBottom: 0 }}>
-          <strong>
-            {esito.inCoda ? 'Approvata.' : esito.simulato ? 'Simulata (non è partita davvero).' : 'Inviata.'}
-          </strong>{' '}
-          {d.ragioneSociale} {esito.inCoda ? 'è in coda: scrive lui appena è l’orario giusto.' : 'è passata a «Email inviata».'}{' '}
-          <Link href={`/lead/${d.leadId}`} style={{ textDecoration: 'underline' }}>
-            Apri la scheda
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (esitoAffida?.errore) avvisa(`${d.ragioneSociale} non approvata: ${esitoAffida.errore}`, true);
+    if (esitoAffida?.ok) {
+      avvisa(`${d.ragioneSociale} approvata: ci pensa lui.`);
+      // Se il testo era corretto a mano, anche le altre lo seguono
+      correzioneFatta();
+      decisa(d.bozzaId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esitoAffida]);
+  useEffect(() => {
+    if (!esitoInvio?.ok) return;
+    avvisa(`${d.ragioneSociale}: ${esitoInvio.simulato ? 'simulata, non è partita davvero' : 'inviata'}.`);
+    correzioneFatta();
+    decisa(d.bozzaId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esitoInvio]);
+  useEffect(() => {
+    if (esitoScarta?.errore) avvisa(`${d.ragioneSociale} non scartata: ${esitoScarta.errore}`, true);
+    if (!esitoScarta?.ok) return;
+    avvisa(`${d.ragioneSociale} scartata.`);
+    decisa(d.bozzaId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [esitoScarta]);
 
   const bloccato = d.bloccanti.length > 0;
 
   return (
-    <div className="riquadro scheda-invio">
+    <div className="riquadro scheda-invio" style={via ? { display: 'none' } : undefined}>
       <div className="scheda-testa">
         <div>
           <Link href={`/lead/${d.leadId}`}>
@@ -244,7 +244,6 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
             {d.modello && <p className="aiuto">Scritta da: {d.modello}</p>}
           </div>
         </details>
-        {nota && <p className="secondario" role="status" style={{ margin: '8px 0' }}>{nota}</p>}
 
         <div className="barra-azioni">
           <button className="btn principale grande" type="submit" disabled={inCorso || !d.email}>
@@ -283,7 +282,7 @@ export function SchedaInvio({ d }: { d: DatiScheda }) {
       </form>
 
       {esitoRiscrivi?.errore && <div className="avviso pericolo">{esitoRiscrivi.errore}</div>}
-      {esitoRiscrivi?.ok && !riscrivendo && <div className="avviso ok-invio">Riscritta con {esitoRiscrivi.con}: la leggi qui sopra. Me ne ricordo per le prossime.</div>}
+      {esitoRiscrivi?.ok && !riscrivendo && <div className="avviso ok-invio">Riscritta con {esitoRiscrivi.con}: la leggi qui sopra.</div>}
       <form action={riscrivi} className="riga-rifiuto">
         <input type="hidden" name="id" value={d.bozzaId} />
         <input name="motivo" placeholder="Cosa cambieresti? Es. più corta, più diretta" aria-label="Cosa cambieresti" />
