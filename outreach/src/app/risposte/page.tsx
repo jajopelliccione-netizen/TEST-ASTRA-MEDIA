@@ -148,7 +148,7 @@ export default async function Risposte() {
                       <div className="avviso info" style={{ marginTop: 14 }}>
                         <strong>La manda lui</strong>{' '}
                         {coda && 'quando' in coda && coda.quando.has(replica.id)
-                          ? `${giornoEOra(coda.quando.get(replica.id)!)}: aspetta un po’ apposta, come farebbe una persona.`
+                          ? `${giornoEOra(coda.quando.get(replica.id)!)}.`
                           : coda && 'ferma' in coda
                             ? `appena si può: ora è ferma perché ${coda.ferma}.`
                             : 'nel prossimo orario di lavoro.'}{' '}

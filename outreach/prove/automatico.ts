@@ -13,9 +13,9 @@ const ora = (id: string) => giornoEOra(q.get(id)!);
 const pieno = prevedi({ risposte: [], prime: ['x'], giaOggi: 10, tetto: 10 }, new Date('2026-12-29T09:10:00Z'));
 const luglio = prevedi({ risposte: [], prime: ['x'], giaOggi: 0, tetto: 10 }, new Date('2027-07-05T20:00:00Z'));
 const ids = Array.from({ length: 200 }, () => crypto.randomUUID());
-const minuti = (id: string, a: string, quando: string) => (partenza(id, a, new Date(quando)).getTime() - Date.parse(quando)) / 60_000;
-const attese = ids.map((id) => minuti(id, 'RISPONDI', '2026-12-29T09:00:00Z'));
-const oraIt = (id: string, quando: string) => partenza(id, 'RISPONDI', new Date(quando)).toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }).slice(0, 16);
+const minuti = (id: string, quando: string) => (partenza(id, new Date(quando)).getTime() - Date.parse(quando)) / 60_000;
+const attese = ids.map((id) => minuti(id, '2026-12-29T09:00:00Z'));
+const oraIt = (id: string, quando: string) => partenza(id, new Date(quando)).toLocaleString('sv-SE', { timeZone: 'Europe/Rome' }).slice(0, 16);
 const prove: Array<[string, boolean]> = [
   ['vigilia, Natale, Pasquetta 2027 festivi', festivo('2026-12-24') && festivo('2026-12-25') && festivo('2027-03-29')],
   ['oggi (vigilia) non scrive', !momentoAdatto(new Date('2026-12-24T10:00:00Z'))],
@@ -33,13 +33,12 @@ const prove: Array<[string, boolean]> = [
   ['call confermata bene: passa', !no('Perfetto, a martedì 29/12 alle 10:00.', 'CALL', '2026-12-29T10:00')],
   ['call con testo diverso o orario preso: fermo', no('A mercoledì alle 10:00.', 'CALL', '2026-12-29T10:00') && no('A martedì alle 10:00.', 'CALL', '2026-12-29T11:00')],
   ['conferma senza orario: fermo', no('La call è confermata.')],
-  ['le risposte escono distanziate e mai in punto', ora('r0') === 'lunedì 28 dicembre alle 09:47' && ora('r1') === 'lunedì 28 dicembre alle 09:57' && ora('r2') === 'lunedì 28 dicembre alle 10:07'],
+  ['le risposte escono distanziate e mai in punto', ora('r0') === 'lunedì 28 dicembre alle 09:42' && ora('r1') === 'lunedì 28 dicembre alle 09:47' && ora('r2') === 'lunedì 28 dicembre alle 09:52'],
   ['una prima email ogni mezz’ora da lunedì 28 alle 9', ora('p0') === 'lunedì 28 dicembre alle 09:00' && ora('p1') === 'lunedì 28 dicembre alle 09:30'],
   ['oltre dieci al giorno si passa al giorno dopo', ora('p9') === 'lunedì 28 dicembre alle 13:30' && ora('p10') === 'martedì 29 dicembre alle 09:00'],
-  ['in orario: attesa fra 45 minuti e due ore e mezza, sempre diversa', attese.every((m) => m >= 45 && m <= 150) && new Set(attese).size > 60],
-  ['conferma di una call: fra 20 e 50 minuti', ids.every((id) => { const m = minuti(id, 'CALL', '2026-12-29T09:00:00Z'); return m >= 20 && m <= 50; })],
-  ['di sera: la mattina dopo, fra 9:10 e 10:40', ids.every((id) => { const o = oraIt(id, '2026-12-29T20:00:00Z'); return o >= '2026-12-30 09:10' && o <= '2026-12-30 10:40'; })],
-  ['alle 17:30: non parte dopo le 18', ids.every((id) => { const o = oraIt(id, '2026-12-29T16:30:00Z'); return o >= '2026-12-30 09:10' && o <= '2026-12-30 10:40'; })],
+  ['in orario: attesa fra 4 e 12 minuti, diversa', attese.every((m) => m >= 4 && m <= 12) && new Set(attese).size === 9],
+  ['di sera: la mattina dopo, fra 9:05 e 9:40', ids.every((id) => { const o = oraIt(id, '2026-12-29T20:00:00Z'); return o >= '2026-12-30 09:05' && o <= '2026-12-30 09:40'; })],
+  ['alle 17:58: non parte dopo le 18', ids.every((id) => { const o = oraIt(id, '2026-12-29T16:58:00Z'); return o >= '2026-12-30 09:05' && o <= '2026-12-30 09:40'; })],
   ['a Natale: lunedì 28', ids.every((id) => oraIt(id, '2026-12-25T10:00:00Z').startsWith('2026-12-28'))],
   ['tetto già raggiunto: domani', giornoEOra(pieno.get('x')!) === 'mercoledì 30 dicembre alle 09:00'],
   ['ora legale: alle 9 italiane', giornoEOra(luglio.get('x')!) === 'martedì 6 luglio alle 09:00'],

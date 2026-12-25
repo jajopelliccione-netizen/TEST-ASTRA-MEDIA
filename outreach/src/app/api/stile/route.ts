@@ -1,5 +1,5 @@
 /**
- * Ogni dieci minuti, dopo aver letto la posta: manda una risposta che ha finito
+ * Ogni cinque minuti, dopo aver letto la posta: manda una risposta che ha finito
  * la sua attesa, oppure adatta una bozza allo stile, anche a pannello chiuso.
  */
 import { segretoGiusto } from '@/lib/segreto';

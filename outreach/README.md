@@ -167,11 +167,11 @@ cliente (`src/worker/auto.ts`) finché fissa una call o riceve un numero WhatsAp
   tutta Italia (`src/lib/citta.ts`, o solo in `RICERCA_CITTA` se impostata), guarda il sito, prepara scheda e bozza in «Da inviare». Fino a
   `BOZZE_AL_GIORNO`, e si ferma con `BOZZE_IN_ATTESA_MAX` bozze in coda. Una volta
   al giorno rilegge correzioni e reazioni e aggiorna le regole di «Imparato».
-- **Ogni dieci minuti** (`posta.js`): legge `IMAP_USER` in sola lettura e porta in
+- **Ogni cinque minuti** (`posta.js`): legge `IMAP_USER` in sola lettura e porta in
   «Risposte» solo le email dei contatti a cui abbiamo scritto. Serve il segreto
   `IMAP_PASSWORD`; senza, non fa niente.
-  Poi manda le risposte pronte: ognuna aspetta 45-150 minuti (`src/lib/quando.ts`),
-  e i giri sono ai minuti 7, 17, 27… per non scrivere mai in punto.
+  Poi manda le risposte pronte: ognuna aspetta 4-12 minuti (`src/lib/quando.ts`),
+  e i giri sono ai minuti 2, 7, 12… per non scrivere mai in punto.
 
 Le email le scrive Groq se c'è il segreto `GROQ_API_KEY`, con Workers AI di riserva; le
 risposte dei clienti le legge solo Workers AI. Ogni correzione conta dalla email dopo

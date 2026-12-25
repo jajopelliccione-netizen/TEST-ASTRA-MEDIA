@@ -164,7 +164,7 @@ export async function registraRisposta(grezzo: Uint8Array): Promise<string> {
     { nome: lead.ragioneSociale, settore: lead.settore, citta: lead.citta },
     lead.messaggi.reverse().map((x) => ({ da: x.direzione === 'USCITA' ? 'noi' : 'cliente', testo: x.corpo })),
     corpo,
-    adessoInItalia(partenza(bozzaId, 'RISPONDI', scrittaIl)).giorno,
+    adessoInItalia(partenza(bozzaId, scrittaIl)).giorno,
   );
   const { letta, basta, interesse } = d;
 

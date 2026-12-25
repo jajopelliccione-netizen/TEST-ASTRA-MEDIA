@@ -6,7 +6,7 @@ import app from './.open-next/worker.js';
 import { leggiPosta } from './posta.js';
 
 // Non in punto: le risposte che partono da qui devono avere orari da persona
-const OGNI_DIECI_MINUTI = '7,17,27,37,47,57 * * * *';
+const OGNI_CINQUE_MINUTI = '2,7,12,17,22,27,32,37,42,47,52,57 * * * *';
 
 export default {
   fetch: app.fetch,
@@ -26,7 +26,7 @@ export default {
       if (!r.ok) throw new Error(`${rotta}: ${r.status}`);
     };
 
-    if (evento.cron !== OGNI_DIECI_MINUTI) return chiama('/api/ciclo');
+    if (evento.cron !== OGNI_CINQUE_MINUTI) return chiama('/api/ciclo');
     // Prima la posta: se il cliente ha riscritto, la vecchia replica non parte piu'
     let esito;
     try {

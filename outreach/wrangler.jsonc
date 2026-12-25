@@ -43,6 +43,6 @@
     "URL_DISISCRIZIONE": "https://astragency.it/api/disiscrizione",
     "URL_API_SITO": "https://astragency.it/api"
   },
-  // Il secondo legge le risposte ogni dieci minuti e manda quelle pronte. Il primo: ogni mezz'ora, tutti i giorni, 7-16 UTC (8-17 in Italia d'inverno, 9-18 d'estate)
-  "triggers": { "crons": ["*/30 7-16 * * *", "7,17,27,37,47,57 * * * *"] }
+  // Il secondo legge le risposte ogni cinque minuti e manda quelle pronte. Il primo: ogni mezz'ora, tutti i giorni, 7-16 UTC (8-17 in Italia d'inverno, 9-18 d'estate)
+  "triggers": { "crons": ["*/30 7-16 * * *", "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"] }
 }

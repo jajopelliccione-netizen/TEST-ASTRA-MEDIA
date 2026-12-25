@@ -127,11 +127,9 @@ export async function troppeRepliche(leadId: string): Promise<boolean> {
   return (await db.bozzaEmail.count({ where: { leadId, stato: 'APPROVATA', modelloLlm: { startsWith: 'auto:' } } })) >= MAX_REPLICHE;
 }
 
-const azioneDi = (b: { modelloLlm: string | null }) => (b.modelloLlm ?? '').split(':')[1];
-
 /**
  * Spedisce cio' che e' pronto per i clienti affidati, una email per giro: le
- * prime ogni mezz'ora, le risposte ogni dieci minuti e solo dopo la loro attesa.
+ * prime ogni mezz'ora, le risposte ogni cinque minuti e solo dopo la loro attesa.
  * Solo con l'invio vero acceso: una prova segnerebbe come contattati clienti che
  * non hanno ricevuto niente.
  */
@@ -150,7 +148,7 @@ export async function lavoraCoda(quali: 'prime' | 'risposte'): Promise<number> {
         take: 50,
         include: { lead: true },
       })
-    ).filter((b) => partenza(b.id, azioneDi(b), b.creataIl) <= adesso);
+    ).filter((b) => partenza(b.id, b.creataIl) <= adesso);
   } else {
     if ((await inviateOggi()) >= (Number(process.env.INVII_MAX_GIORNO) || 25)) return 0;
     pronte = await db.bozzaEmail.findMany({ where: { stato: 'IN_CODA' }, orderBy: { decisaIl: 'asc' }, take: 1, include: { lead: true } });
@@ -206,7 +204,7 @@ export async function uscite(): Promise<{ ferma: string } | { quando: Map<string
     db.bozzaEmail.findMany({
       where: { stato: 'RISPOSTA_PRONTA', modelloLlm: { startsWith: 'auto:' }, ...spedibile },
       orderBy: { creataIl: 'asc' },
-      select: { id: true, modelloLlm: true, creataIl: true },
+      select: { id: true, creataIl: true },
       take: 200,
     }),
     db.bozzaEmail.findMany({
@@ -219,7 +217,7 @@ export async function uscite(): Promise<{ ferma: string } | { quando: Map<string
   ]);
   return {
     quando: prevedi({
-      risposte: risposte.map((b) => ({ id: b.id, dal: partenza(b.id, azioneDi(b), b.creataIl) })),
+      risposte: risposte.map((b) => ({ id: b.id, dal: partenza(b.id, b.creataIl) })),
       prime: prime.map((b) => b.id),
       giaOggi,
       tetto: Number(process.env.INVII_MAX_GIORNO) || 25,
