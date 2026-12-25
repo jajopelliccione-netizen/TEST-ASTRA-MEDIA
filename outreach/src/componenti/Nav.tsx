@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { db } from '@/lib/db';
+import { Voci } from './Voci';
 import { NOME_COOKIE, sessioneValida } from '@/lib/sessione';
 
 /**
@@ -32,31 +33,14 @@ export async function Nav() {
   }
 
   return (
-    <nav className="nav">
-      <Link href="/" className="nav-marchio">
-        ASTRA <span>Outreach</span>
+    <header className="nav">
+      <Link href="/" className="marchio">
+        Astra
       </Link>
-      <Link href="/" className="voce">
-        Pipeline
+      <Voci daApprovare={daApprovare} risposte={risposteAperte} />
+      <Link href="/lead/nuovo" className="piu" aria-label="Aggiungi un cliente" title="Aggiungi un cliente">
+        +
       </Link>
-      <Link href="/approvazioni" className="voce">
-        Da inviare
-        {daApprovare > 0 && <span className="pastiglia">{daApprovare}</span>}
-      </Link>
-      <Link href="/risposte" className="voce">
-        Risposte
-        {risposteAperte > 0 && <span className="pastiglia">{risposteAperte}</span>}
-      </Link>
-      <Link href="/automatico" className="voce">
-        Automatico
-      </Link>
-      <Link href="/imparato" className="voce">
-        Imparato
-      </Link>
-      <span className="nav-spazio" />
-      <Link href="/lead/nuovo" className="btn piccolo principale">
-        + Nuovo lead
-      </Link>
-    </nav>
+    </header>
   );
 }

@@ -72,6 +72,6 @@ export function giudica(stato: string, messaggi: Messaggio[], adesso = Date.now(
 
   const temperatura =
     punti === 100 ? 'Cliente' : punti >= 70 ? 'Pronto a comprare' : punti >= 45 ? 'Caldo' : punti >= 20 ? 'Tiepido' : 'Freddo';
-  const colore = punti >= 70 ? 'var(--green)' : punti >= 45 ? 'var(--amber)' : punti >= 20 ? 'var(--cyan, #00F5FF)' : 'var(--muted)';
+  const colore = punti >= 70 ? 'var(--verde)' : punti >= 45 ? 'var(--ambra)' : punti >= 20 ? 'var(--blu)' : 'var(--tenue)';
   return { punti, temperatura, colore, motivi, riassunto: arrivati.at(-1)?.estrazione?.riassunto ?? null };
 }

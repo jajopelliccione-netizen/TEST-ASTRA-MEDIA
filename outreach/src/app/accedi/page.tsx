@@ -39,13 +39,11 @@ export default async function Accedi({
 
   return (
     <div className="schermata-accesso">
-      <form action={entra} className="riquadro modulo-accesso">
-        <div className="marchio-accesso">
-          ASTRA <span>Outreach</span>
-        </div>
+      <form action={entra} className="riquadro">
+        <h1>Astra</h1>
 
         {!configurata ? (
-          <div className="avviso pericolo" style={{ marginBottom: 0 }}>
+          <div className="avviso pericolo">
             <strong>Accesso non configurato.</strong> Mancano <code>PASSWORD_HASH</code> o{' '}
             <code>SESSION_SECRET</code>. Genera la password con <code>npm run password</code> e
             mettili nelle variabili d&apos;ambiente: finché non ci sono, non si entra.

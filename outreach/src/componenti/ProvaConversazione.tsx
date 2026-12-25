@@ -30,7 +30,7 @@ export function ProvaConversazione({ settori }: { settori: string[] }) {
   };
 
   return (
-    <div>
+    <div className="pila">
       <div className="campo">
         <label htmlFor="settore-prova">Che attività hai?</label>
         <select id="settore-prova" value={settore} onChange={(e) => setSettore(e.target.value)}>
@@ -39,23 +39,30 @@ export function ProvaConversazione({ settori }: { settori: string[] }) {
           ))}
         </select>
       </div>
-      <div style={{ display: 'grid', gap: 10, marginBottom: 14 }}>
-        {turni.map((t, i) => (
-          <div key={i} className={`email ${t.da === 'cliente' ? 'entrata' : ''}`}>
-            <div className="oggetto">{t.da === 'cliente' ? 'Tu, da cliente' : 'Lui'}</div>
-            <div className="corpo">{t.testo}</div>
-            {t.esito && <p className="aiuto">{t.esito}</p>}
-          </div>
-        ))}
-      </div>
-      <div className="campo">
-        <label htmlFor="messaggio-prova">Scrivi come farebbe un cliente</label>
-        <textarea id="messaggio-prova" value={testo} onChange={(e) => setTesto(e.target.value)} placeholder="Quanto costa? Non sono sicuro che mi serva." />
-      </div>
-      {errore && <div className="avviso pericolo">{errore}</div>}
-      <div style={{ display: 'flex', gap: 10 }}>
+      {turni.length > 0 && (
+        <div className="chat">
+          {turni.map((t, i) => (
+            <div key={i} className={`fumetto ${t.da === 'noi' ? 'mio' : ''}`}>
+              <div className="corpo">{t.testo}</div>
+              {t.esito && <p className="nota">{t.esito}</p>}
+            </div>
+          ))}
+        </div>
+      )}
+      <textarea
+        aria-label="Scrivi come farebbe un cliente"
+        value={testo}
+        onChange={(e) => setTesto(e.target.value)}
+        placeholder="Scrivi come un cliente: quanto costa? Non sono sicuro che mi serva."
+      />
+      {errore && (
+        <div className="avviso pericolo" role="alert">
+          {errore}
+        </div>
+      )}
+      <div className="tasti">
         <button className="btn principale" type="button" onClick={manda} disabled={inCorso || !testo.trim()}>
-          {inCorso ? 'Sta scrivendo…' : 'Rispondi'}
+          {inCorso ? 'Sta scrivendo…' : 'Manda'}
         </button>
         {turni.length > 0 && (
           <button className="btn" type="button" onClick={() => setTurni([])} disabled={inCorso}>

@@ -1,19 +1,14 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
-import { fissaCall, escludiContatto, riprendiCliente } from '@/app/azioni';
+import { escludiContatto, riprendiCliente } from '@/app/azioni';
 import { SchedaRisposta } from '@/componenti/SchedaRisposta';
 import { COLORE_INTERESSE, type LivelloInteresse, type Fascia } from '@/lib/tipi';
 import { giornoEOra } from '@/lib/quando';
 import { uscite } from '@/worker/auto';
-import { dataLeggibile, leggiJson, linkWhatsapp, orariProposti } from '@/lib/util';
+import { FissaCall } from '@/componenti/FissaCall';
+import { leggiJson, linkWhatsapp, oraItaliana } from '@/lib/util';
 
 export const dynamic = 'force-dynamic';
-
-/** Valore per <input type="datetime-local">, in ora locale. */
-function perInput(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
 
 export default async function Risposte() {
   // Le risposte in entrata che l'AI ha gia' letto, piu' recenti prima.
@@ -24,240 +19,153 @@ export default async function Risposte() {
     include: { estrazione: true, lead: { include: { call: true, bozze: { where: { stato: 'RISPOSTA_PRONTA' }, take: 1 }, messaggi: { where: { direzione: 'USCITA' }, orderBy: { dataIl: 'desc' }, take: 1 } } } },
   });
 
-  // La replica si mostra solo sotto l'ultimo messaggio di ogni azienda
-  const ultimo = new Map<string, string>();
-  for (const m of messaggi) if (!ultimo.has(m.leadId)) ultimo.set(m.leadId, m.id);
-
-  const coda = messaggi.some((m) => m.lead.bozze[0]?.modelloLlm?.startsWith('auto:')) ? await uscite() : null;
-
-  const daGuardare = messaggi.filter((m) => m.estrazione?.richiedeAttenzione).length;
+  // Un cliente, una scheda: conta il suo ultimo messaggio, il resto e' nella sua pagina
+  const visti = new Set<string>();
+  const ultimi = messaggi.filter((m) => !visti.has(m.leadId) && visti.add(m.leadId));
+  const aperto = (m: (typeof ultimi)[number]) => {
+    if (m.lead.bozze.length) return true;
+    if ((m.lead.messaggi[0]?.dataIl ?? 0) > m.dataIl) return false;
+    if (['NON_CONTATTABILE', 'SCARTATO', 'CLIENTE'].includes(m.lead.stato)) return false;
+    return Boolean(m.estrazione?.richiedeAttenzione) || m.lead.call.length === 0;
+  };
+  const aperti = ultimi.filter(aperto);
+  const chiusi = ultimi.filter((m) => !aperto(m));
+  const coda = aperti.some((m) => m.lead.bozze[0]?.modelloLlm?.startsWith('auto:')) ? await uscite() : null;
 
   return (
     <>
-      <h1>Risposte</h1>
-      <p className="sottotitolo">
-        Cosa ha capito l&apos;AI da ogni risposta: interesse, disponibilità, numero di telefono.
-        Da qui scegli l&apos;orario della call.
-      </p>
+      <header className="testata">
+        <h1>Risposte</h1>
+      </header>
 
-      {daGuardare > 0 && (
-        <div className="avviso attenzione">
-          <strong>
-            {daGuardare} {daGuardare > 1 ? 'risposte' : 'risposta'} da guardare a mano.
-          </strong>{' '}
-          L&apos;AI non se l&apos;è sentita di decidere: sono segnate qui sotto.
-        </div>
-      )}
-
-      {messaggi.length === 0 ? (
-        <div className="riquadro">
-          <div className="vuoto">
-            Nessuna risposta ancora.
-            <br />
-            Qui arriveranno le risposte lette e sintetizzate dall&apos;AI.
+      <div className="pila">
+        {aperti.length === 0 && (
+          <div className="riquadro">
+            <div className="vuoto">
+              <strong>{ultimi.length ? 'Tutto fatto' : 'Ancora nessuna risposta'}</strong>
+              {ultimi.length ? 'Hai risposto a tutti.' : 'Appena un cliente scrive, lo trovi qui.'}
+            </div>
           </div>
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gap: 16 }}>
-          {messaggi.map((m) => {
-            const e = m.estrazione;
-            const fasce = leggiJson<Fascia[]>(e?.disponibilita, []);
-            const domande = leggiJson<string[]>(e?.domande, []);
-            const proposte = orariProposti(fasce);
-            const telefono = e?.telefono ?? m.lead.telefono;
-            const wa = linkWhatsapp(
-              telefono,
-              `Buongiorno, sono di Astra Agency. Le scrivo per la call su ${m.lead.ragioneSociale}.`,
-            );
-            const replica = ultimo.get(m.leadId) === m.id ? m.lead.bozze[0] : undefined;
-            const callGiaFissata = m.lead.call.length > 0;
-
-            return (
-              <div
-                className="riquadro"
-                key={m.id}
-                style={e?.richiedeAttenzione ? { borderColor: 'var(--amber)' } : undefined}
-              >
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    gap: 14,
-                    flexWrap: 'wrap',
-                    marginBottom: 12,
-                  }}
-                >
-                  <div>
-                    <Link href={`/lead/${m.leadId}`}>
-                      <h2 style={{ marginBottom: 2 }}>{m.lead.ragioneSociale}</h2>
-                    </Link>
-                    <div className="secondario" style={{ fontSize: '.82rem' }}>
-                      {m.lead.settore} · {m.lead.citta} · {dataLeggibile(m.dataIl)}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
-                    {e && (
-                      <span
-                        className="targhetta"
-                        style={{
-                          borderColor: COLORE_INTERESSE[e.interesse as LivelloInteresse],
-                          color: COLORE_INTERESSE[e.interesse as LivelloInteresse],
-                        }}
-                      >
-                        interesse {e.interesse.toLowerCase().replace('_', ' ')}
-                      </span>
-                    )}
-                    {(m.lead.messaggi[0]?.dataIl ?? 0) > m.dataIl && <span className="targhetta ok">hai risposto</span>}
-                    {callGiaFissata && <span className="targhetta ok">call fissata</span>}
-                  </div>
+        )}
+        {aperti.map((m) => {
+          const e = m.estrazione;
+          const replica = m.lead.bozze[0];
+          const daSola = Boolean(replica?.modelloLlm?.startsWith('auto:'));
+          const telefono = e?.telefono ?? m.lead.telefono;
+          const wa = linkWhatsapp(
+            telefono,
+            `Buongiorno, sono di Astra Agency. Le scrivo per la call su ${m.lead.ragioneSociale}.`,
+          );
+          return (
+            <article className="riquadro" key={m.id}>
+              <div className="testa">
+                <div>
+                  <Link href={`/lead/${m.leadId}`}>
+                    <h2>{m.lead.ragioneSociale}</h2>
+                  </Link>
+                  <p className="tenue">
+                    {m.lead.settore} · {m.lead.citta}
+                  </p>
                 </div>
-
-                {e?.richiedeAttenzione && (
-                  <div className="avviso attenzione">
-                    <strong>Serve il tuo occhio.</strong> {e.motivoAttenzione ?? 'Risposta ambigua.'}
-                  </div>
+                {e && (
+                  <span
+                    className="targhetta"
+                    style={{ '--c': COLORE_INTERESSE[e.interesse as LivelloInteresse] } as React.CSSProperties}
+                  >
+                    Interesse {e.interesse.toLowerCase().replace('_', ' ')}
+                  </span>
                 )}
+              </div>
 
-                <div className="due-colonne">
-                  <div>
-                    <div className="email entrata">
-                      <div className="oggetto">{m.oggetto}</div>
-                      <div className="corpo">{m.corpo}</div>
-                    </div>
-
-                    {e && (
-                      <div style={{ marginTop: 14 }}>
-                        <h2 style={{ fontSize: '.9rem' }}>Riassunto dell&apos;AI</h2>
-                        <p style={{ fontSize: '.86rem', lineHeight: 1.6, color: '#d9d4f5' }}>
-                          {e.riassunto}
-                        </p>
-                        {domande.length > 0 && (
-                          <>
-                            <h2 style={{ fontSize: '.9rem', marginTop: 14 }}>Domande poste</h2>
-                            <ul className="elenco-problemi">
-                              {domande.map((d, i) => (
-                                <li key={i}>{d}</li>
-                              ))}
-                            </ul>
-                          </>
-                        )}
-                      </div>
-                    )}
-
-                    {replica?.modelloLlm?.startsWith('auto:') && (
-                      <div className="avviso info" style={{ marginTop: 14 }}>
-                        <strong>La manda lui</strong>{' '}
-                        {coda && 'quando' in coda && coda.quando.has(replica.id)
-                          ? `${giornoEOra(coda.quando.get(replica.id)!)}.`
-                          : coda && 'ferma' in coda
-                            ? `appena si può: ora è ferma perché ${coda.ferma}.`
-                            : 'nel prossimo orario di lavoro.'}{' '}
-                        Puoi inviarla prima tu, anche corretta, oppure{' '}
-                        <form action={riprendiCliente} style={{ display: 'inline' }}>
-                          <input type="hidden" name="leadId" value={m.leadId} />
-                          <button className="btn piccolo" type="submit">
-                            Continuo io
-                          </button>
-                        </form>
-                      </div>
-                    )}
-                    {replica && (
-                      <SchedaRisposta key={replica.id} id={replica.id} oggetto={replica.oggetto} corpo={replica.corpo} />
-                    )}
-                  </div>
-
-                  <div>
-                    <div className="dato">
-                      <span className="chiave">Telefono</span>
-                      <span className="valore">{telefono ?? '—'}</span>
-                    </div>
-                    <div className="dato">
-                      <span className="chiave">Disponibilità</span>
-                      <span className="valore">
-                        {fasce.length === 0
-                          ? 'non indicata'
-                          : fasce.map((f) => `${f.giorno} ${f.dalle}–${f.alle}`).join(', ')}
-                      </span>
-                    </div>
-
-                    <h2 style={{ fontSize: '.9rem', marginTop: 18 }}>Fissa la call</h2>
-                    {proposte.length > 0 && (
-                      <>
-                        <p className="secondario" style={{ fontSize: '.78rem', marginBottom: 8 }}>
-                          Orari ricavati da quanto ha scritto:
-                        </p>
-                        <div className="orari" style={{ marginBottom: 12 }}>
-                          {proposte.map((d) => (
-                            <form action={fissaCall} key={d.toISOString()}>
-                              <input type="hidden" name="leadId" value={m.leadId} />
-                              <input type="hidden" name="inizio" value={perInput(d)} />
-                              <button className="btn piccolo" type="submit">
-                                {dataLeggibile(d)}
-                              </button>
-                            </form>
-                          ))}
-                        </div>
-                      </>
-                    )}
-
-                    <form action={fissaCall}>
-                      <input type="hidden" name="leadId" value={m.leadId} />
-                      <div className="campo">
-                        <label htmlFor={`quando-${m.id}`}>Oppure scegli tu</label>
-                        <input
-                          id={`quando-${m.id}`}
-                          type="datetime-local"
-                          name="inizio"
-                          required
-                        />
-                      </div>
-                      <div className="campo">
-                        <label htmlFor={`meet-${m.id}`}>Link Meet</label>
-                        <input
-                          id={`meet-${m.id}`}
-                          name="meetUrl"
-                          placeholder="https://meet.google.com/…"
-                        />
-                      </div>
-                      <button className="btn principale" type="submit" style={{ width: '100%' }}>
-                        Fissa la call
-                      </button>
-                    </form>
-
-                    {wa ? (
-                      <a
-                        className="btn whatsapp"
-                        href={wa}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        style={{ width: '100%', marginTop: 10 }}
-                      >
-                        Apri chat WhatsApp
-                      </a>
-                    ) : (
-                      <p className="secondario" style={{ fontSize: '.76rem', marginTop: 10, lineHeight: 1.5 }}>
-                        WhatsApp non disponibile: manca un numero di cellulare valido.
-                      </p>
-                    )}
-
-                    <form action={escludiContatto} style={{ marginTop: 10 }}>
-                      <input type="hidden" name="email" value={m.lead.email ?? ''} />
-                      <input type="hidden" name="motivo" value="RICHIESTA_CANCELLAZIONE" />
-                      <button
-                        className="btn rosso piccolo"
-                        type="submit"
-                        style={{ width: '100%' }}
-                        disabled={!m.lead.email}
-                      >
-                        Non vuole essere contattato
-                      </button>
-                    </form>
-                  </div>
+              <div className="chat">
+                <div className="fumetto">
+                  <div className="corpo">{m.corpo}</div>
+                  <p className="nota">{oraItaliana(m.dataIl)}</p>
                 </div>
               </div>
-            );
-          })}
-        </div>
+
+              {e?.richiedeAttenzione && (
+                <div className="avviso attenzione">
+                  <strong>Guardala tu.</strong> {e.motivoAttenzione ?? 'Risposta ambigua.'}
+                </div>
+              )}
+              {daSola && (
+                <div className="avviso ok-invio">
+                  {coda && 'quando' in coda && coda.quando.has(replica.id) ? (
+                    <>
+                      Risponde lui <strong>{giornoEOra(coda.quando.get(replica.id)!)}</strong>.
+                    </>
+                  ) : coda && 'ferma' in coda ? (
+                    `Risponde lui appena si può: ora è ferma perché ${coda.ferma}.`
+                  ) : (
+                    'Risponde lui nel prossimo orario di lavoro.'
+                  )}
+                </div>
+              )}
+
+              {replica && (
+                <SchedaRisposta
+                  key={replica.id}
+                  id={replica.id}
+                  oggetto={replica.oggetto}
+                  corpo={replica.corpo}
+                  daSola={daSola}
+                >
+                  {daSola && (
+                    <button className="btn" type="submit" form={`riprendi-${m.leadId}`}>
+                      Continuo io
+                    </button>
+                  )}
+                </SchedaRisposta>
+              )}
+              {daSola && (
+                <form id={`riprendi-${m.leadId}`} action={riprendiCliente} hidden>
+                  <input type="hidden" name="leadId" value={m.leadId} />
+                </form>
+              )}
+
+              <FissaCall leadId={m.leadId} fasce={leggiJson<Fascia[]>(e?.disponibilita, [])} />
+              <details className="piega">
+                <summary>Altre opzioni</summary>
+                <div className="tasti">
+                  {wa && (
+                    <a className="btn verde piccolo" href={wa} target="_blank" rel="noreferrer noopener">
+                      WhatsApp · {telefono}
+                    </a>
+                  )}
+                  <form action={escludiContatto}>
+                    <input type="hidden" name="email" value={m.lead.email ?? ''} />
+                    <input type="hidden" name="motivo" value="RICHIESTA_CANCELLAZIONE" />
+                    <button className="btn rosso piccolo" type="submit" disabled={!m.lead.email}>
+                      Non vuole essere contattato
+                    </button>
+                  </form>
+                </div>
+              </details>
+            </article>
+          );
+        })}
+      </div>
+
+      {chiusi.length > 0 && (
+        <>
+          <h2 className="titoletto">Già gestite</h2>
+          <div className="elenco">
+            {chiusi.map((m) => (
+              <Link className="voce" href={`/lead/${m.leadId}`} key={m.id}>
+                <div>
+                  <div className="nome">{m.lead.ragioneSociale}</div>
+                  <div className="tenue">{m.estrazione?.riassunto ?? m.oggetto}</div>
+                </div>
+                {m.lead.call.length > 0 && (
+                  <span className="targhetta" style={{ '--c': 'var(--verde)' } as React.CSSProperties}>
+                    Call fissata
+                  </span>
+                )}
+              </Link>
+            ))}
+          </div>
+        </>
       )}
     </>
   );

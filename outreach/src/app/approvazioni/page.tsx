@@ -52,7 +52,6 @@ export default async function DaInviare() {
       problemi: leggiJson<string[]>(b.lead.analisi?.problemi, []),
       oggetto: b.oggetto,
       corpo: b.corpo,
-      modello: b.modelloLlm,
       bloccanti: await motiviPerNonInviare(b.lead.email, b.corpo, { allinea: false, contesto }),
     })),
   );
@@ -62,58 +61,41 @@ export default async function DaInviare() {
 
   return (
     <>
-      <h1>Da inviare</h1>
-      <p className="sottotitolo">
-        Per ogni attività: cosa fa, com&apos;è messo il sito e l&apos;email già scritta. La approvi e da lì ci
-        pensa lui.
-      </p>
-
-      {!invioVero && (
-        <div className="avviso info">
-          <strong>Invio vero spento.</strong> Se premi «Invia subito io» l&apos;azienda risulta contattata ma{' '}
-          <strong>non riceve niente</strong>. Per vedere un&apos;email arrivare davvero usa il riquadro qui sotto.
-        </div>
-      )}
-
-      {!invioVero && schede.length > 0 && (
-        <ProvaVera bozze={schede.map((d) => ({ id: d.bozzaId, nome: d.ragioneSociale }))} />
-      )}
+      <header className="testata">
+        <h1>Da inviare</h1>
+        <p className="sottotitolo">
+          Approva, e da lì scrive e risponde lui. Oggi partite {partiteOggi} su {tetto}.
+        </p>
+      </header>
 
       <ChiediAdattamento serve={serve} />
 
-      <div className="contatore-invii">
-        <span>
-          Oggi: <strong>{partiteOggi}</strong> / {tetto}
-        </span>
-        <div className="barretta">
-          <div
-            className="riempimento"
-            style={{
-              width: `${Math.min(100, (partiteOggi / tetto) * 100)}%`,
-              background: partiteOggi >= tetto ? 'var(--pink)' : 'var(--green)',
-            }}
-          />
-        </div>
-      </div>
-
-      {schede.length === 0 ? (
-        <div className="riquadro">
-          <div className="vuoto">
-            Niente pronto da inviare.
-            <br />
-            Apri un lead e premi «Analizza e scrivi l&apos;email» per riempire questa coda.
+      <div className="pila">
+        {!invioVero && (
+          <div className="avviso">
+            <strong>Invio vero spento.</strong> Le aziende non ricevono niente.
           </div>
-        </div>
-      ) : (
-        <>
+        )}
+        {!invioVero && schede.length > 0 && (
+          <ProvaVera bozze={schede.map((d) => ({ id: d.bozzaId, nome: d.ragioneSociale }))} />
+        )}
+
+        {schede.length === 0 ? (
+          <div className="riquadro">
+            <div className="vuoto">
+              <strong>Tutto fatto</strong>
+              Le prossime attività arrivano da sole.
+            </div>
+          </div>
+        ) : (
           <ListaSchede schede={schede} altre={inTutto - schede.length} />
-          {inTutto > schede.length && (
-            <p className="secondario" style={{ marginTop: 14 }}>
-              Altre {inTutto - schede.length} dopo queste: arrivano da sole man mano che decidi.
-            </p>
-          )}
-        </>
-      )}
+        )}
+        {inTutto > schede.length && (
+          <p className="tenue" style={{ textAlign: 'center' }}>
+            Altre {inTutto - schede.length} dopo queste
+          </p>
+        )}
+      </div>
     </>
   );
 }

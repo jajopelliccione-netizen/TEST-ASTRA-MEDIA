@@ -24,7 +24,6 @@ export type DatiScheda = {
   problemi: string[];
   oggetto: string;
   corpo: string;
-  modello: string | null;
   /** Se non e' vuoto il tasto Invia resta spento, con il motivo scritto sopra. */
   bloccanti: string[];
 };
@@ -78,6 +77,7 @@ export function SchedaInvio({ d, decisa }: { d: DatiScheda; decisa: (id: string)
   useEffect(() => {
     if (!esitoRiscrivi?.ok) return;
     setTesto({ oggetto: esitoRiscrivi.oggetto!, corpo: esitoRiscrivi.corpo! });
+    avvisa('Riscritta.');
   }, [esitoRiscrivi]);
 
   const campi = () => ({
@@ -148,156 +148,163 @@ export function SchedaInvio({ d, decisa }: { d: DatiScheda; decisa: (id: string)
   }, [esitoScarta]);
 
   const bloccato = d.bloccanti.length > 0;
+  const [r, s] = [`riscrivi-${d.bozzaId}`, `scarta-${d.bozzaId}`];
 
   return (
-    <div className="riquadro scheda-invio" style={via ? { display: 'none' } : undefined}>
-      <div className="scheda-testa">
+    <article className="riquadro scheda-invio" style={via ? { display: 'none' } : undefined}>
+      <div className="testa">
         <div>
           <Link href={`/lead/${d.leadId}`}>
             <h2>{d.ragioneSociale}</h2>
           </Link>
-          <div className="secondario sottoriga">
-            {d.settore} · {d.citta} · {d.email ?? 'nessuna email'}
-          </div>
+          <p className="tenue">
+            {d.settore} · {d.citta}
+          </p>
         </div>
         {d.sitoEsiste === false ? (
-          <span className="targhetta allarme">sito non trovato</span>
+          <span className="targhetta" style={{ '--c': 'var(--verde)' } as React.CSSProperties}>
+            Senza sito
+          </span>
         ) : d.punteggio != null ? (
           <span
             className="targhetta"
-            style={
-              d.punteggio < 50 ? { borderColor: 'var(--amber)', color: 'var(--amber)' } : undefined
-            }
+            style={d.punteggio < 50 ? ({ '--c': 'var(--ambra)' } as React.CSSProperties) : undefined}
           >
-            sito {d.punteggio}/100
+            Sito {d.punteggio}/100
           </span>
         ) : null}
       </div>
 
-      {d.riassuntoAttivita && (
-        <section className="blocco">
-          <h3>Cosa fa</h3>
-          <p>{d.riassuntoAttivita}</p>
-        </section>
-      )}
-
-      <section className="blocco">
-        <h3>Cosa ha e cosa non ha</h3>
-        {d.riassuntoSito && <RigheConLink testo={d.riassuntoSito} />}
-        {d.urlSito && !d.riassuntoSito?.includes(d.urlSito) && (
-          <p>
-            <a href={d.urlSito} target="_blank" rel="noreferrer noopener" className="collegamento">
-              {d.urlSito}
-            </a>
-          </p>
-        )}
-        {d.problemi.length > 0 && (
-          <ul className="elenco-problemi" style={{ marginTop: 8 }}>
-            {d.problemi.map((p, i) => (
-              <li key={i}>{p}</li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       {esito?.errore && (
-        <div className="avviso pericolo">
+        <div className="avviso pericolo" role="alert">
           <strong>{esito === esitoAffida ? 'Non approvata.' : 'Non inviata.'}</strong> {esito.errore}
         </div>
       )}
-
+      {esitoRiscrivi?.errore && (
+        <div className="avviso pericolo" role="alert">
+          {esitoRiscrivi.errore}
+        </div>
+      )}
       {bloccato && (
         <div className="avviso attenzione">
-          <strong>Invio bloccato:</strong>
-          <ul style={{ marginTop: 6, paddingLeft: 18 }}>
-            {d.bloccanti.map((b, i) => (
-              <li key={i} style={{ marginBottom: 2 }}>
-                {b}
-              </li>
-            ))}
-          </ul>
+          <strong>Invio bloccato.</strong> {d.bloccanti.join(' ')}
         </div>
       )}
 
       <form action={affida}>
         <input type="hidden" name="id" value={d.bozzaId} />
 
-        <details className="email-pieghevole" open={esitoRiscrivi?.ok || undefined}>
+        <details className="piega busta" open={esitoRiscrivi?.ok || undefined}>
           <summary>
-            <span className="riga-oggetto">{oggetto}</span>
-            <span className="apri">leggi e correggi</span>
+            <div className="oggetto">{oggetto}</div>
+            <div className="anteprima">{corpo}</div>
           </summary>
-          <div className="campo" style={{ marginTop: 14 }}>
-            <label htmlFor={`ogg-${d.bozzaId}`}>Oggetto</label>
-            <input key={oggetto} id={`ogg-${d.bozzaId}`} name="oggetto" defaultValue={oggetto} onBlur={salva} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} />
-          </div>
-          <div className="campo">
-            <label htmlFor={`corpo-${d.bozzaId}`}>Testo</label>
-            <textarea
-              key={corpo}
-              onBlur={salva}
-              id={`corpo-${d.bozzaId}`}
-              name="corpo"
-              defaultValue={corpo}
-              style={{ minHeight: 280 }}
-            />
-            {d.modello && <p className="aiuto">Scritta da: {d.modello}</p>}
+          <div className="pila">
+            <div className="campo">
+              <label htmlFor={`ogg-${d.bozzaId}`}>Oggetto</label>
+              <input
+                key={oggetto}
+                id={`ogg-${d.bozzaId}`}
+                name="oggetto"
+                defaultValue={oggetto}
+                onBlur={salva}
+                onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()}
+              />
+            </div>
+            <div className="campo">
+              <label htmlFor={`corpo-${d.bozzaId}`}>Testo: correggilo qui, si salva da solo</label>
+              <textarea
+                key={corpo}
+                className="lunga"
+                onBlur={salva}
+                id={`corpo-${d.bozzaId}`}
+                name="corpo"
+                defaultValue={corpo}
+              />
+            </div>
+            <div className="campo">
+              <label htmlFor={`motivo-${d.bozzaId}`}>Oppure falla riscrivere</label>
+              <div className="riga-tasto">
+                <input
+                  form={r}
+                  id={`motivo-${d.bozzaId}`}
+                  name="motivo"
+                  placeholder="Più corta, più diretta…"
+                />
+                <button form={r} className="btn" type="submit" disabled={inCorso}>
+                  {riscrivendo ? 'Riscrivo…' : 'Riscrivi'}
+                </button>
+              </div>
+            </div>
           </div>
         </details>
 
-        <div className="barra-azioni">
-          <button className="btn principale grande" type="submit" disabled={inCorso || !d.email}>
-            {affidando ? 'Approvo…' : 'Approva: ci pensa lui'}
-          </button>
-        </div>
-        <p className="secondario" style={{ margin: '8px 0 0' }}>
-          Scrive e risponde lui, solo nei giorni e negli orari giusti, finché fissa la call.
-        </p>
+        <button className="btn principale grande" type="submit" disabled={inCorso || !d.email}>
+          {affidando ? 'Approvo…' : 'Approva'}
+        </button>
 
-        {conferma ? (
-          <div className="avviso attenzione" role="alertdialog" aria-label="Conferma invio" style={{ marginTop: 12 }}>
-            <strong>Parte adesso verso {d.email} e non si può annullare.</strong>
-            {!momentoAdatto() && ' In questo momento è festivo o fuori orario: di solito conviene aspettare.'} Alle risposte
-            penserai tu.
-            <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-              <button className="btn piccolo" type="button" onClick={() => setConferma(false)} disabled={inviando}>
-                Annulla
+        <details className="piega">
+          <summary>L’attività</summary>
+          <div className="pila">
+            {d.riassuntoAttivita && <p>{d.riassuntoAttivita}</p>}
+            {d.riassuntoSito && (
+              <div>
+                <RigheConLink testo={d.riassuntoSito} />
+              </div>
+            )}
+            {d.urlSito && !d.riassuntoSito?.includes(d.urlSito) && <RigheConLink testo={d.urlSito} />}
+            {d.problemi.length > 0 && (
+              <ul className="punti">
+                {d.problemi.map((p, i) => (
+                  <li key={i}>{p}</li>
+                ))}
+              </ul>
+            )}
+            <p className="tenue">{d.email ?? 'Nessuna email'}</p>
+          </div>
+        </details>
+
+        <details className="piega">
+          <summary>Altre opzioni</summary>
+          {conferma ? (
+            <div className="avviso attenzione" role="alertdialog" aria-label="Conferma invio">
+              <strong>Parte adesso verso {d.email} e non si può annullare.</strong>
+              {!momentoAdatto() && ' In questo momento è festivo o fuori orario: di solito conviene aspettare.'} Alle
+              risposte penserai tu.
+              <div className="tasti">
+                <button className="btn piccolo" type="button" onClick={() => setConferma(false)} disabled={inviando}>
+                  Annulla
+                </button>
+                <button className="btn rosso piccolo" type="submit" formAction={invia} disabled={inCorso || bloccato}>
+                  {inviando ? 'Invio in corso…' : 'Sì, invia adesso'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="tasti">
+              <button
+                className="btn piccolo"
+                type="button"
+                onClick={() => setConferma(true)}
+                disabled={inCorso || bloccato}
+              >
+                Invia subito io
               </button>
-              <button className="btn rosso piccolo" type="submit" formAction={invia} disabled={inCorso || bloccato}>
-                {inviando ? 'Invio in corso…' : 'Sì, invia adesso'}
+              <button form={s} className="btn rosso piccolo" type="submit" disabled={inCorso}>
+                Non propormela più
               </button>
             </div>
-          </div>
-        ) : (
-          <button
-            className="btn piccolo"
-            type="button"
-            style={{ marginTop: 12 }}
-            onClick={() => setConferma(true)}
-            disabled={inCorso || bloccato}
-          >
-            {bloccato ? 'Invio bloccato' : 'Invia subito io'}
-          </button>
-        )}
+          )}
+        </details>
       </form>
 
-      {esitoRiscrivi?.errore && <div className="avviso pericolo">{esitoRiscrivi.errore}</div>}
-      {esitoRiscrivi?.ok && !riscrivendo && <div className="avviso ok-invio">Riscritta con {esitoRiscrivi.con}: la leggi qui sopra.</div>}
-      <form action={riscrivi} className="riga-rifiuto">
+      {/* Fuori dal modulo dell'approvazione: i loro tasti li richiamano con form=… */}
+      <form id={r} action={riscrivi} hidden>
         <input type="hidden" name="id" value={d.bozzaId} />
-        <input name="motivo" placeholder="Cosa cambieresti? Es. più corta, più diretta" aria-label="Cosa cambieresti" />
-        <button className="btn piccolo" type="submit" disabled={inCorso}>
-          {riscrivendo ? 'Riscrivo…' : 'Riscrivi'}
-        </button>
       </form>
-
-      {esitoScarta?.errore && <div className="avviso pericolo">{esitoScarta.errore}</div>}
-      <form action={scarta} style={{ marginTop: 8 }}>
+      <form id={s} action={scarta} hidden>
         <input type="hidden" name="leadId" value={d.leadId} />
-        <button className="btn rosso piccolo" type="submit">
-          Non mi interessa, non propormela più
-        </button>
       </form>
-    </div>
+    </article>
   );
 }

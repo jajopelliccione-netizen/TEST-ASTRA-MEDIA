@@ -29,49 +29,39 @@ export default async function Automatico() {
   const coda = clienti.some((l) => l.bozze.length) ? await uscite() : null;
   const prossima = (l: (typeof clienti)[number]) => {
     const quando = coda && 'quando' in coda && l.bozze[0] ? coda.quando.get(l.bozze[0].id) : undefined;
-    return quando ? ` · prossima email ${giornoEOra(quando)}` : '';
+    return quando ? `Prossima email ${giornoEOra(quando)}` : l.stato === 'APPROVATA' ? 'Prima email in coda' : 'Conversazione aperta';
   };
   const invioVero = String(process.env.INVIO_ATTIVO).toLowerCase() === 'true';
 
   return (
     <>
-      <h1>Automatico</h1>
-      <p className="sottotitolo">
-        Approvi un cliente e da lì scrive e risponde lui, finché fissa una call o riceve un numero WhatsApp. Solo
-        dal lunedì al venerdì, dalle 9 alle 18, mai nei festivi.
-      </p>
+      <header className="testata">
+        <h1>Automatico</h1>
+        <p className="sottotitolo">Segue i clienti che approvi finché fissano una call o lasciano un numero.</p>
+      </header>
 
-      {!invioVero && (
-        <div className="avviso info">
-          <strong>Modalità prova.</strong> Le email dei clienti approvati restano in coda e non partono finché
-          l&apos;invio vero è spento.
+      <div className="pila">
+        {!invioVero && (
+          <div className="avviso">
+            <strong>Invio vero spento.</strong> Le email restano in coda.
+          </div>
+        )}
+        <div className="riquadro">
+          <ModuloAutomatico c={c} />
         </div>
-      )}
-
-      <div className="riquadro">
-        <ModuloAutomatico c={c} />
       </div>
 
-      <div className="riquadro" style={{ marginTop: 16 }}>
-        <h2>Provalo: fai tu il cliente</h2>
-        <p className="secondario" style={{ marginBottom: 12 }}>
-          Non salva e non manda niente. Sotto ogni risposta leggi se l&apos;avrebbe mandata da solo.
-        </p>
-        <ProvaConversazione settori={Object.keys(SETTORI_OSM)} />
-      </div>
-
-      <div className="riquadro" style={{ marginTop: 16 }}>
-        <h2>Clienti che sta seguendo</h2>
+      <h2 className="titoletto">Clienti che segue</h2>
+      <div className="elenco">
         {clienti.length === 0 ? (
-          <div className="vuoto">Nessuno. In «Da inviare» premi «Approva: ci pensa lui».</div>
+          <div className="vuoto">Nessuno, per ora. Approvane uno in «Da inviare».</div>
         ) : (
           clienti.map((l) => (
-            <div className="dato" key={l.id}>
-              <span className="chiave">
-                <Link href={`/lead/${l.id}`}>{l.ragioneSociale}</Link> · {l.citta} ·{' '}
-                {l.stato === 'APPROVATA' ? 'prima email in coda' : 'conversazione aperta'}
-                {prossima(l)}
-              </span>
+            <div className="voce" key={l.id}>
+              <Link href={`/lead/${l.id}`}>
+                <div className="nome">{l.ragioneSociale}</div>
+                <div className="tenue">{prossima(l)}</div>
+              </Link>
               <form action={riprendiCliente}>
                 <input type="hidden" name="leadId" value={l.id} />
                 <button className="btn piccolo" type="submit">
@@ -81,6 +71,17 @@ export default async function Automatico() {
             </div>
           ))
         )}
+      </div>
+
+      <h2 className="titoletto">Mettilo alla prova</h2>
+      <div className="elenco">
+        <details className="piega">
+          <summary>
+            Fai tu il cliente
+            <span className="tenue">non manda niente</span>
+          </summary>
+          <ProvaConversazione settori={Object.keys(SETTORI_OSM)} />
+        </details>
       </div>
     </>
   );

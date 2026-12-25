@@ -17,7 +17,7 @@ export function ListaSchede({ schede, altre }: { schede: DatiScheda[]; altre: nu
     [schede, altre, router],
   );
   return (
-    <div style={{ display: 'grid', gap: 16 }}>
+    <div className="pila">
       {schede.map((d) => (
         <SchedaInvio key={d.bozzaId} d={d} decisa={decisa} />
       ))}

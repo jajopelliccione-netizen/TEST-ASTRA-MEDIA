@@ -7,12 +7,14 @@ import {
   ETICHETTA_FONTE,
   ETICHETTA_SOGGETTO,
   STATI_LEAD,
+  type Fascia,
   type StatoLead,
   type Fonte,
   type TipoSoggetto,
 } from '@/lib/tipi';
 import { giudica } from '@/lib/giudizio';
-import { dataLeggibile, leggiJson, linkWhatsapp } from '@/lib/util';
+import { FissaCall } from '@/componenti/FissaCall';
+import { dataLeggibile, leggiJson, linkWhatsapp, oraItaliana } from '@/lib/util';
 import { giornoEOra } from '@/lib/quando';
 import { uscite } from '@/worker/auto';
 import { cambiaStatoLead, eliminaLead, escludiContatto, preparaLead } from '@/app/azioni';
@@ -55,291 +57,135 @@ export default async function DettaglioLead({ params }: { params: Promise<{ id: 
       )
     : null;
 
+  const ultimaRisposta = lead.messaggi.filter((m) => m.direzione === 'ENTRATA').at(-1);
+  const altreBozze = lead.bozze.filter((b) => b.id !== prossima?.id);
+  const a = lead.analisi;
+  const siNo = (v: boolean | null | undefined) => (v == null ? '—' : v ? 'Sì' : 'No');
+
   return (
-    <>
-      <Link href="/" className="secondario" style={{ fontSize: '.84rem' }}>
-        ← Pipeline
+    <div className="larga">
+      <Link href="/" className="indietro">
+        ‹ Clienti
       </Link>
-
-      <h1 style={{ marginTop: 10 }}>{lead.ragioneSociale}</h1>
-      <p className="sottotitolo">
-        {lead.settore} · {lead.citta}
-        {lead.provincia ? ` (${lead.provincia})` : ''}
-      </p>
-
-      {soppressione && (
-        <div className="avviso pericolo">
-          <strong>Da non contattare.</strong> Questo indirizzo è nella lista di esclusione
-          ({soppressione.motivo}). Nessuna email deve partire verso questo lead.
-        </div>
-      )}
-      {lead.email && !soppressione && (
-        <form action={escludiContatto} style={{ marginBottom: 16 }}>
-          <input type="hidden" name="email" value={lead.email} />
-          <input type="hidden" name="motivo" value="RICHIESTA_CANCELLAZIONE" />
-          <button className="btn rosso piccolo" type="submit">
-            Non vuole essere contattato
-          </button>
-        </form>
-      )}
-      {lead.tipoSoggetto === 'DITTA_INDIVIDUALE' && (
-        <div className="avviso attenzione">
-          <strong>Ditta individuale.</strong> I contatti sono dati personali: verifica il Registro
-          Pubblico delle Opposizioni e tieni la base giuridica documentata.
-        </div>
-      )}
-
-      {prossima && !soppressione && (
-        <div className="riquadro" style={{ marginBottom: 16 }}>
-          <h2>Prossima email</h2>
-          {quando ? (
-            <>
-              <p style={{ fontSize: '1.15rem' }}>
-                <strong>{giornoEOra(quando)}</strong>
-              </p>
-              <p className="aiuto">
-                Parte da sola. L&apos;orario è previsto: può spostarsi se prima c&apos;è da rispondere ad altri clienti.
-              </p>
-            </>
-          ) : daSola ? (
-            <p>È pronta ma ferma: {coda && 'ferma' in coda ? coda.ferma : 'non è fra quelle da spedire'}.</p>
-          ) : (
-            <p>
-              Nessuna data: aspetta il tuo sì in{' '}
-              <Link href={prossima.stato === 'DA_APPROVARE' ? '/approvazioni' : '/risposte'} className="collegamento">
-                {prossima.stato === 'DA_APPROVARE' ? '«Da inviare»' : '«Risposte»'}
-              </Link>
-              .
-            </p>
-          )}
-          <details className="email-pieghevole" style={{ marginTop: 12 }}>
-            <summary>
-              <span className="riga-oggetto">{prossima.oggetto}</span>
-              <span className="apri">leggi il testo</span>
-            </summary>
-            <div className="corpo" style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}>
-              {prossima.corpo}
-            </div>
-          </details>
-        </div>
-      )}
-
-      <div className="riquadro" style={{ marginBottom: 16 }}>
-        <h2>Come sta andando</h2>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 8 }}>
-          <strong style={{ color: g.colore }}>{g.temperatura}</strong>
-          <span>
-            possibilità che compri: <strong>{g.punti}%</strong>
-          </span>
-        </div>
-        <div style={{ height: 8, borderRadius: 99, background: 'rgba(255,255,255,.08)', overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: `${g.punti}%`, background: g.colore }} />
-        </div>
-        {g.riassunto && <p style={{ marginTop: 12 }}>{g.riassunto}</p>}
-        <ul className="elenco-problemi" style={{ marginTop: 10 }}>
-          {g.motivi.map((m) => (
-            <li key={m}>{m}</li>
-          ))}
-        </ul>
-        <p className="aiuto">È una stima basata su questi segnali, non una certezza.</p>
-      </div>
+      <header className="testata">
+        <h1>{lead.ragioneSociale}</h1>
+        <p className="sottotitolo">
+          {lead.settore} · {lead.citta}
+          {lead.provincia ? ` (${lead.provincia})` : ''}
+        </p>
+      </header>
 
       <div className="due-colonne">
-        <div>
-          {/* ── Conversazione ────────────────────────────────────── */}
-          <div className="riquadro">
-            <h2>Conversazione</h2>
-            {lead.messaggi.length === 0 ? (
-              <p className="secondario" style={{ fontSize: '.86rem' }}>
-                Nessuna email ancora scambiata.
-              </p>
-            ) : (
-              <div style={{ display: 'grid', gap: 12 }}>
-                {lead.messaggi.map((m) => (
-                  <div
-                    key={m.id}
-                    className={`email ${m.direzione === 'ENTRATA' ? 'entrata' : 'uscita'}`}
-                  >
-                    <div className="secondario" style={{ fontSize: '.75rem', marginBottom: 6 }}>
-                      {m.direzione === 'ENTRATA' ? '← ricevuta' : '→ inviata'} ·{' '}
-                      {dataLeggibile(m.dataIl)}
-                    </div>
-                    <div className="oggetto">{m.oggetto}</div>
-                    <div className="corpo">{m.corpo}</div>
-                    {m.estrazione && (
-                      <p className="aiuto" style={{ marginTop: 10 }}>
-                        Interesse {m.estrazione.interesse.toLowerCase().replace('_', ' ')}: {m.estrazione.riassunto}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* ── Analisi del sito ─────────────────────────────────── */}
-          <div className="riquadro">
-            <h2>Analisi del sito</h2>
-
-            <form action={preparaLead} style={{ marginBottom: lead.analisi ? 16 : 0 }}>
-              <input type="hidden" name="id" value={lead.id} />
-              <button className="btn principale" type="submit">
-                {lead.analisi ? 'Rianalizza e riscrivi l’email' : 'Analizza e scrivi l’email'}
-              </button>
-              <p className="aiuto" style={{ marginTop: 6 }}>
-                Guarda il sito, trova i problemi e prepara l&apos;email. Nulla viene inviato: la
-                bozza finisce in «Da inviare».
-              </p>
-            </form>
-
-            {!lead.analisi ? null : (
-              <>
-                {lead.analisi.riassuntoAttivita && (
-                  <section className="blocco">
-                    <h3>Cosa fa</h3>
-                    <p>{lead.analisi.riassuntoAttivita}</p>
-                  </section>
-                )}
-                <div className="dato">
-                  <span className="chiave">Sito esistente</span>
-                  <span className="valore">
-                    {lead.analisi.sitoEsiste ? (
-                      lead.analisi.urlAnalizzato ? (
-                        <a href={lead.analisi.urlAnalizzato} target="_blank" rel="noreferrer noopener">
-                          {lead.analisi.urlAnalizzato}
-                        </a>
-                      ) : (
-                        'sì'
-                      )
-                    ) : (
-                      <span style={{ color: 'var(--pink)' }}>non trovato</span>
-                    )}
-                  </span>
-                </div>
-                {lead.analisi.punteggio != null && (
-                  <div className="dato">
-                    <span className="chiave">Punteggio qualità</span>
-                    <span
-                      className="valore"
-                      style={{
-                        color: lead.analisi.punteggio < 50 ? 'var(--amber)' : 'var(--green)',
-                      }}
-                    >
-                      {lead.analisi.punteggio}/100
-                    </span>
-                  </div>
-                )}
-                {lead.analisi.lcpMs != null && (
-                  <div className="dato">
-                    <span className="chiave">Tempo di caricamento</span>
-                    <span className="valore">{(lead.analisi.lcpMs / 1000).toFixed(1)} s</span>
-                  </div>
-                )}
-                <div className="dato">
-                  <span className="chiave">Adatto al telefono</span>
-                  <span className="valore">{lead.analisi.mobileOk === false ? 'no' : lead.analisi.mobileOk ? 'sì' : '—'}</span>
-                </div>
-                <div className="dato">
-                  <span className="chiave">HTTPS</span>
-                  <span className="valore">{lead.analisi.httpsOk === false ? 'no' : lead.analisi.httpsOk ? 'sì' : '—'}</span>
-                </div>
-
-                {problemi.length > 0 && (
-                  <>
-                    <h2 style={{ marginTop: 18, fontSize: '.9rem' }}>Problemi trovati</h2>
-                    <ul className="elenco-problemi">
-                      {problemi.map((p, i) => (
-                        <li key={i}>{p}</li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* ── Bozze ────────────────────────────────────────────── */}
-          {lead.bozze.length > 0 && (
-            <div className="riquadro">
-              <h2>Bozze email</h2>
-              <div style={{ display: 'grid', gap: 12 }}>
-                {lead.bozze.map((b) => (
-                  <div key={b.id} className="email">
-                    <div className="secondario" style={{ fontSize: '.75rem', marginBottom: 6 }}>
-                      v{b.versione} · {b.stato.toLowerCase().replace('_', ' ')} ·{' '}
-                      {dataLeggibile(b.creataIl)}
-                      {b.motivoRifiuto ? ` · motivo: ${b.motivoRifiuto}` : ''}
-                    </div>
-                    <div className="oggetto">{b.oggetto}</div>
-                    <div className="corpo">{b.corpo}</div>
-                  </div>
-                ))}
-              </div>
+        <div className="pila">
+          {soppressione && (
+            <div className="avviso pericolo">
+              <strong>Da non contattare.</strong> È nella lista di esclusione ({soppressione.motivo}).
             </div>
           )}
-        </div>
 
-        {/* ── Colonna destra ─────────────────────────────────────── */}
-        <div>
-          <div className="riquadro">
-            <h2>Dati</h2>
-            <div className="dato">
-              <span className="chiave">Stato</span>
-              <span className="valore">
-                <span className="stato">
-                  <span
-                    className="punto"
-                    style={{ background: COLORE_STATO[lead.stato as StatoLead] ?? '#888' }}
-                  />
-                  {ETICHETTA_STATO[lead.stato as StatoLead] ?? lead.stato}
-                </span>
-              </span>
-            </div>
-            <div className="dato">
-              <span className="chiave">Email</span>
-              <span className="valore">{lead.email ?? '—'}</span>
-            </div>
-            <div className="dato">
-              <span className="chiave">Telefono</span>
-              <span className="valore">{lead.telefono ?? '—'}</span>
-            </div>
-            <div className="dato">
-              <span className="chiave">Fonte</span>
-              <span className="valore">{ETICHETTA_FONTE[lead.fonte as Fonte] ?? lead.fonte}</span>
-            </div>
-            <div className="dato">
-              <span className="chiave">Soggetto</span>
-              <span className="valore">
-                {ETICHETTA_SOGGETTO[lead.tipoSoggetto as TipoSoggetto] ?? lead.tipoSoggetto}
-              </span>
-            </div>
-            <div className="dato">
-              <span className="chiave">Base giuridica</span>
-              <span className="valore">{lead.baseGiuridica.toLowerCase().replace('_', ' ')}</span>
-            </div>
-            <div className="dato">
-              <span className="chiave">Inserito</span>
-              <span className="valore">{dataLeggibile(lead.creatoIl)}</span>
-            </div>
-            {lead.note && (
-              <div style={{ marginTop: 12, fontSize: '.84rem', lineHeight: 1.55, color: '#d9d4f5' }}>
-                {lead.note}
+          {prossima && !soppressione && (
+            <section className="riquadro">
+              <div>
+                <p className="tenue">Prossima email</p>
+                {quando ? (
+                  <p className="grande-testo">{giornoEOra(quando)}</p>
+                ) : daSola ? (
+                  <p>È pronta ma ferma: {coda && 'ferma' in coda ? coda.ferma : 'non è fra quelle da spedire'}.</p>
+                ) : (
+                  <p className="grande-testo">
+                    Aspetta il tuo sì in{' '}
+                    <Link
+                      href={prossima.stato === 'DA_APPROVARE' ? '/approvazioni' : '/risposte'}
+                      className="collegamento"
+                    >
+                      {prossima.stato === 'DA_APPROVARE' ? 'Da inviare' : 'Risposte'}
+                    </Link>
+                  </p>
+                )}
+                {quando && <p className="nota">Parte da sola. L’orario può spostarsi di poco.</p>}
+              </div>
+              <details className="piega busta">
+                <summary>
+                  <div className="oggetto">{prossima.oggetto}</div>
+                  <div className="anteprima">{prossima.corpo}</div>
+                </summary>
+                <div className="corpo" style={{ marginTop: 10 }}>
+                  {prossima.corpo}
+                </div>
+              </details>
+            </section>
+          )}
+
+          {!a && lead.messaggi.length === 0 && (
+            <form action={preparaLead} className="riquadro">
+              <input type="hidden" name="id" value={lead.id} />
+              <button className="btn principale grande" type="submit">
+                Analizza e scrivi l’email
+              </button>
+              <p className="nota">Guarda il sito e prepara la bozza. Non invia niente.</p>
+            </form>
+          )}
+
+          <section className="riquadro">
+            <h2>Conversazione</h2>
+            {lead.messaggi.length === 0 ? (
+              <p className="tenue">Ancora nessuna email.</p>
+            ) : (
+              <div className="chat">
+                {lead.messaggi.map((m) => (
+                  <div key={m.id} className={`fumetto ${m.direzione === 'ENTRATA' ? '' : 'mio'}`}>
+                    <div className="corpo">{m.corpo}</div>
+                    <p className="nota">{oraItaliana(m.dataIl)}</p>
+                  </div>
+                ))}
               </div>
             )}
-          </div>
+            {haRisposto && (
+              <FissaCall
+                leadId={lead.id}
+                fasce={leggiJson<Fascia[]>(ultimaRisposta?.estrazione?.disponibilita, [])}
+              />
+            )}
+          </section>
+        </div>
 
-          {lead.call.length > 0 && (
-            <div className="riquadro">
-              <h2>Call</h2>
+        <div className="pila">
+          <section className="riquadro">
+            <div className="testa">
+              <h2 style={{ color: g.colore }}>{g.temperatura}</h2>
+              <span className="tenue">{g.punti}%</span>
+            </div>
+            <div className="barra" role="img" aria-label={`Possibilità che compri, stimata: ${g.punti}%`}>
+              <div style={{ width: `${g.punti}%`, background: g.colore }} />
+            </div>
+            {g.riassunto && <p>{g.riassunto}</p>}
+            <details className="piega">
+              <summary>Perché questa stima</summary>
+              <ul className="punti">
+                {g.motivi.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </details>
+          </section>
+
+          <section className="riquadro">
+            <div>
+              <div className="dato">
+                <span>Stato</span>
+                <span className="stato" style={{ '--c': COLORE_STATO[lead.stato as StatoLead] } as React.CSSProperties}>
+                  {ETICHETTA_STATO[lead.stato as StatoLead] ?? lead.stato}
+                </span>
+              </div>
               {lead.call.map((c) => (
                 <div className="dato" key={c.id}>
-                  <span className="chiave">{dataLeggibile(c.inizio)}</span>
-                  <span className="valore">
-                    {c.stato.toLowerCase().replace('_', ' ')}
+                  <span>{c.stato === 'ANNULLATA' ? 'Call annullata' : 'Call'}</span>
+                  <span>
+                    {dataLeggibile(c.inizio)}
                     {c.meetUrl && (
                       <>
                         {' · '}
-                        <a href={c.meetUrl} target="_blank" rel="noreferrer noopener">
+                        <a className="collegamento" href={c.meetUrl} target="_blank" rel="noreferrer noopener">
                           Meet
                         </a>
                       </>
@@ -347,54 +193,173 @@ export default async function DettaglioLead({ params }: { params: Promise<{ id: 
                   </span>
                 </div>
               ))}
+              <div className="dato">
+                <span>Email</span>
+                <span>{lead.email ?? '—'}</span>
+              </div>
+              <div className="dato">
+                <span>Telefono</span>
+                <span>{lead.telefono ?? '—'}</span>
+              </div>
             </div>
-          )}
-
-          <div className="riquadro">
-            <h2>Azioni</h2>
-
-            {wa ? (
-              <a className="btn whatsapp" href={wa} target="_blank" rel="noreferrer noopener" style={{ width: '100%' }}>
-                Apri chat WhatsApp
+            {lead.note && <p className="tenue">{lead.note}</p>}
+            {wa && (
+              <a className="btn verde" href={wa} target="_blank" rel="noreferrer noopener">
+                Scrivi su WhatsApp
               </a>
-            ) : (
-              <p className="secondario" style={{ fontSize: '.79rem', lineHeight: 1.5 }}>
-                {haRisposto
-                  ? 'WhatsApp non disponibile: manca un numero di cellulare valido.'
-                  : 'WhatsApp si attiva solo dopo che il cliente ha risposto via email (regole Meta).'}
-              </p>
+            )}
+          </section>
+
+          <div className="elenco">
+            {(a || lead.messaggi.length > 0) && (
+              <details className="piega">
+                <summary>
+                  Il suo sito
+                  <span className="tenue">
+                    {!a ? 'da guardare' : a.sitoEsiste ? (a.punteggio != null ? `${a.punteggio}/100` : 'c’è') : 'non trovato'}
+                  </span>
+                </summary>
+                <div className="pila">
+                  {a?.riassuntoAttivita && <p>{a.riassuntoAttivita}</p>}
+                  {a?.sitoEsiste && a.urlAnalizzato && (
+                    <a
+                      className="collegamento"
+                      style={{ overflowWrap: 'anywhere' }}
+                      href={a.urlAnalizzato}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                    >
+                      {a.urlAnalizzato}
+                    </a>
+                  )}
+                  {problemi.length > 0 && (
+                    <ul className="punti">
+                      {problemi.map((p, i) => (
+                        <li key={i}>{p}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {a?.sitoEsiste && (
+                    <div>
+                      {a.lcpMs != null && (
+                        <div className="dato">
+                          <span>Caricamento</span>
+                          <span>{(a.lcpMs / 1000).toFixed(1).replace('.', ',')} s</span>
+                        </div>
+                      )}
+                      <div className="dato">
+                        <span>Adatto al telefono</span>
+                        <span>{siNo(a.mobileOk)}</span>
+                      </div>
+                      <div className="dato">
+                        <span>HTTPS</span>
+                        <span>{siNo(a.httpsOk)}</span>
+                      </div>
+                    </div>
+                  )}
+                  <form action={preparaLead}>
+                    <input type="hidden" name="id" value={lead.id} />
+                    <button className="btn piccolo" type="submit">
+                      Rianalizza e riscrivi l’email
+                    </button>
+                  </form>
+                </div>
+              </details>
             )}
 
-            <form action={cambiaStatoLead} style={{ marginTop: 14 }}>
-              <input type="hidden" name="id" value={lead.id} />
-              <div className="campo">
-                <label htmlFor="stato">Sposta a</label>
-                <select id="stato" name="stato" defaultValue={lead.stato}>
-                  {STATI_LEAD.map((s) => (
-                    <option key={s} value={s}>
-                      {ETICHETTA_STATO[s]}
-                    </option>
+            {altreBozze.length > 0 && (
+              <details className="piega">
+                <summary>
+                  Altre versioni <span className="tenue">{altreBozze.length}</span>
+                </summary>
+                <div className="pila">
+                  {altreBozze.map((b) => (
+                    <details key={b.id} className="piega busta">
+                      <summary>
+                        <div className="oggetto">{b.oggetto}</div>
+                        <p className="nota">
+                          {b.stato.toLowerCase().replace('_', ' ')} · {oraItaliana(b.creataIl)}
+                          {b.motivoRifiuto ? ` · ${b.motivoRifiuto}` : ''}
+                        </p>
+                      </summary>
+                      <div className="corpo" style={{ marginTop: 10 }}>
+                        {b.corpo}
+                      </div>
+                    </details>
                   ))}
-                </select>
-              </div>
-              <button className="btn" type="submit" style={{ width: '100%' }}>
-                Aggiorna stato
-              </button>
-            </form>
+                </div>
+              </details>
+            )}
 
-            <form action={eliminaLead} style={{ marginTop: 10 }}>
-              <input type="hidden" name="id" value={lead.id} />
-              <button className="btn rosso piccolo" type="submit" style={{ width: '100%' }}>
-                Elimina definitivamente
-              </button>
-            </form>
-            <p className="secondario" style={{ fontSize: '.73rem', marginTop: 6, lineHeight: 1.45 }}>
-              Cancella davvero il lead e tutto il suo storico: è la risposta a una richiesta di
-              cancellazione dati.
-            </p>
+            <details className="piega">
+              <summary>Origine dei dati</summary>
+              <div>
+                <div className="dato">
+                  <span>Fonte</span>
+                  <span>{ETICHETTA_FONTE[lead.fonte as Fonte] ?? lead.fonte}</span>
+                </div>
+                <div className="dato">
+                  <span>Soggetto</span>
+                  <span>{ETICHETTA_SOGGETTO[lead.tipoSoggetto as TipoSoggetto] ?? lead.tipoSoggetto}</span>
+                </div>
+                <div className="dato">
+                  <span>Base giuridica</span>
+                  <span>{lead.baseGiuridica.toLowerCase().replace('_', ' ')}</span>
+                </div>
+                <div className="dato">
+                  <span>Inserito</span>
+                  <span>{oraItaliana(lead.creatoIl)}</span>
+                </div>
+                {lead.tipoSoggetto === 'DITTA_INDIVIDUALE' && (
+                  <p className="nota" style={{ marginTop: 10 }}>
+                    Ditta individuale: i contatti sono dati personali. Controlla il Registro delle Opposizioni.
+                  </p>
+                )}
+              </div>
+            </details>
+
+            <details className="piega">
+              <summary>Gestisci</summary>
+              <div className="pila">
+                <form action={cambiaStatoLead} className="campo">
+                  <input type="hidden" name="id" value={lead.id} />
+                  <label htmlFor="stato">Sposta a</label>
+                  <div className="riga-tasto">
+                    <select id="stato" name="stato" defaultValue={lead.stato}>
+                      {STATI_LEAD.map((s) => (
+                        <option key={s} value={s}>
+                          {ETICHETTA_STATO[s]}
+                        </option>
+                      ))}
+                    </select>
+                    <button className="btn" type="submit">
+                      Sposta
+                    </button>
+                  </div>
+                </form>
+                {lead.email && !soppressione && (
+                  <form action={escludiContatto}>
+                    <input type="hidden" name="email" value={lead.email} />
+                    <input type="hidden" name="motivo" value="RICHIESTA_CANCELLAZIONE" />
+                    <button className="btn rosso piccolo" type="submit">
+                      Non vuole essere contattato
+                    </button>
+                  </form>
+                )}
+                <form action={eliminaLead}>
+                  <input type="hidden" name="id" value={lead.id} />
+                  <button className="btn rosso piccolo" type="submit">
+                    Elimina per sempre
+                  </button>
+                  <p className="nota" style={{ marginTop: 8 }}>
+                    Cancella anche tutta la conversazione.
+                  </p>
+                </form>
+              </div>
+            </details>
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }

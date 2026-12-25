@@ -22,42 +22,32 @@ export const STATI_LEAD = [
 export type StatoLead = (typeof STATI_LEAD)[number];
 
 /** L'ordine in cui il lead attraversa la pipeline, per le colonne e i conteggi. */
-export const PIPELINE: StatoLead[] = [
-  'NUOVO',
-  'ANALIZZATO',
-  'BOZZA_PRONTA',
-  'APPROVATA',
-  'INVIATA',
-  'RISPOSTA',
-  'CALL_FISSATA',
-  'CLIENTE',
-];
 
 export const ETICHETTA_STATO: Record<StatoLead, string> = {
   NUOVO: 'Da analizzare',
   ANALIZZATO: 'Analizzato',
   BOZZA_PRONTA: 'Email da approvare',
-  APPROVATA: 'Pronta da inviare',
+  APPROVATA: 'In partenza',
   INVIATA: 'Email inviata',
   RISPOSTA: 'Ha risposto',
   CALL_FISSATA: 'Call fissata',
-  CLIENTE: 'Diventato cliente',
+  CLIENTE: 'Cliente',
   SCARTATO: 'Scartato',
   NON_CONTATTABILE: 'Non contattabile',
 };
 
-/** Colore usato per il pallino di stato. */
+/** Colore del pallino di stato (globals.css). */
 export const COLORE_STATO: Record<StatoLead, string> = {
-  NUOVO: '#9B91C7',
-  ANALIZZATO: '#00F5FF',
-  BOZZA_PRONTA: '#FFB020',
-  APPROVATA: '#7B5CF0',
-  INVIATA: '#B44FD8',
-  RISPOSTA: '#00E5A0',
-  CALL_FISSATA: '#00E5A0',
-  CLIENTE: '#00E5A0',
-  SCARTATO: '#6B6485',
-  NON_CONTATTABILE: '#FF2D78',
+  NUOVO: 'var(--tenue)',
+  ANALIZZATO: 'var(--tenue)',
+  BOZZA_PRONTA: 'var(--ambra)',
+  APPROVATA: 'var(--accento-testo)',
+  INVIATA: 'var(--blu)',
+  RISPOSTA: 'var(--verde)',
+  CALL_FISSATA: 'var(--verde)',
+  CLIENTE: 'var(--verde)',
+  SCARTATO: 'var(--tenue)',
+  NON_CONTATTABILE: 'var(--rosso)',
 };
 
 export const FONTI = ['MANUALE', 'OSM', 'GOOGLE_MAPS', 'PAGINE_GIALLE', 'FACEBOOK_ADS'] as const;
@@ -87,11 +77,11 @@ export type StatoBozza = (typeof STATI_BOZZA)[number];
 export const LIVELLI_INTERESSE = ['ALTO', 'MEDIO', 'BASSO', 'NEGATIVO', 'NON_CHIARO'] as const;
 export type LivelloInteresse = (typeof LIVELLI_INTERESSE)[number];
 export const COLORE_INTERESSE: Record<LivelloInteresse, string> = {
-  ALTO: '#00E5A0',
-  MEDIO: '#00F5FF',
-  BASSO: '#FFB020',
-  NEGATIVO: '#FF2D78',
-  NON_CHIARO: '#9B91C7',
+  ALTO: 'var(--verde)',
+  MEDIO: 'var(--blu)',
+  BASSO: 'var(--ambra)',
+  NEGATIVO: 'var(--rosso)',
+  NON_CHIARO: 'var(--tenue)',
 };
 
 export const STATI_CALL = ['DA_CONFERMARE', 'CONFERMATA', 'FATTA', 'ANNULLATA'] as const;

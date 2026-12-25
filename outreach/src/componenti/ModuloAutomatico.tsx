@@ -12,25 +12,25 @@ export function ModuloAutomatico({ c }: { c: Config }) {
   return (
     // La chiave rimonta i campi con i valori salvati
     <form action={salva} key={JSON.stringify(c)}>
+      <label className="interruttore">
+        <div>
+          <h2>Scrive e risponde da solo</h2>
+          <p className="tenue">Lunedì-venerdì, 9-18. Mai nei festivi.</p>
+        </div>
+        <input type="checkbox" role="switch" name="acceso" value="si" defaultChecked={c.acceso} />
+      </label>
       <div className="campo">
-        <label htmlFor="acceso">Automatico</label>
-        <select id="acceso" name="acceso" defaultValue={c.acceso ? 'si' : 'no'}>
-          <option value="no">Spento: non scrive a nessuno da solo</option>
-          <option value="si">Acceso: scrive ai clienti che approvo</option>
-        </select>
-      </div>
-      <div className="campo">
-        <label>Giorni in cui puoi fare le call</label>
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+        <span>Giorni per le call</span>
+        <div className="giorni">
           {GIORNI.map(([n, nome]) => (
-            <label key={n} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <input type="checkbox" name="giorni" value={n} defaultChecked={c.giorni.includes(n)} style={{ width: 'auto' }} />
+            <label key={n}>
+              <input type="checkbox" name="giorni" value={n} defaultChecked={c.giorni.includes(n)} />
               {nome}
             </label>
           ))}
         </div>
       </div>
-      <div className="due-colonne">
+      <div className="riga-campi a-due">
         <div className="campo">
           <label htmlFor="dalle">Dalle</label>
           <input id="dalle" type="time" step={1800} name="dalle" defaultValue={c.dalle} required />
@@ -40,20 +40,30 @@ export function ModuloAutomatico({ c }: { c: Config }) {
           <input id="alle" type="time" step={1800} name="alle" defaultValue={c.alle} required />
         </div>
         <div className="campo">
-          <label htmlFor="massimo">Prezzo di partenza (€)</label>
+          <label htmlFor="massimo">Prezzo di partenza €</label>
           <input id="massimo" name="massimo" inputMode="numeric" defaultValue={c.massimo ?? ''} />
         </div>
         <div className="campo">
-          <label htmlFor="minimo">Prezzo minimo (€)</label>
+          <label htmlFor="minimo">Prezzo minimo €</label>
           <input id="minimo" name="minimo" inputMode="numeric" defaultValue={c.minimo ?? ''} />
         </div>
       </div>
-      <p className="aiuto">Senza prezzi, quando un cliente chiede quanto costa la conversazione passa a te.</p>
-      {esito?.errore && <div className="avviso pericolo">{esito.errore}</div>}
-      {esito?.ok && <div className="avviso ok-invio">Salvato.</div>}
-      <button className="btn principale" type="submit" disabled={inCorso}>
-        {inCorso ? 'Salvo…' : 'Salva'}
-      </button>
+      {c.minimo == null && <p className="nota">Senza prezzi, chi chiede quanto costa passa a te.</p>}
+      {esito?.errore && (
+        <div className="avviso pericolo" role="alert">
+          {esito.errore}
+        </div>
+      )}
+      <div className="tasti" style={{ alignItems: 'center' }}>
+        <button className="btn principale" type="submit" disabled={inCorso}>
+          {inCorso ? 'Salvo…' : 'Salva'}
+        </button>
+        {esito?.ok && (
+          <span className="tenue" role="status">
+            Salvato
+          </span>
+        )}
+      </div>
     </form>
   );
 }

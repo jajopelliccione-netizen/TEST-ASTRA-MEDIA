@@ -39,6 +39,12 @@ export function dataLeggibile(d: Date | string): string {
   return `${GIORNI[x.getDay()]} ${x.getDate()} ${MESI[x.getMonth()]}, ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`;
 }
 
+const ITALIANA = new Intl.DateTimeFormat('it-IT', {
+  timeZone: 'Europe/Rome', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+});
+/** Per i momenti veri (messaggi, bozze): il server va in UTC, chi legge no. */
+export const oraItaliana = (d: Date): string => ITALIANA.format(d);
+
 export function dataBreve(d: Date | string): string {
   const x = typeof d === 'string' ? new Date(d) : d;
   if (Number.isNaN(x.getTime())) return '—';

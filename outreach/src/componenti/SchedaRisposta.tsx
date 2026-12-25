@@ -6,7 +6,20 @@ import { approvaEInvia } from '@/app/azioni';
 type Esito = { ok?: boolean; simulato?: boolean; errore?: string } | null;
 
 /** La replica proposta: si manda com'e' o si corregge prima. */
-export function SchedaRisposta({ id, oggetto, corpo }: { id: string; oggetto: string; corpo: string }) {
+export function SchedaRisposta({
+  id,
+  oggetto,
+  corpo,
+  daSola,
+  children,
+}: {
+  id: string;
+  oggetto: string;
+  corpo: string;
+  /** Parte senza di noi: il testo resta chiuso e il tasto in secondo piano */
+  daSola: boolean;
+  children?: React.ReactNode;
+}) {
   const [esito, invia, inCorso] = useActionState<Esito, FormData>(
     async (_prima, form) => {
       try {
@@ -26,22 +39,29 @@ export function SchedaRisposta({ id, oggetto, corpo }: { id: string; oggetto: st
     );
 
   return (
-    <form action={invia} style={{ marginTop: 16 }}>
-      <h2 style={{ fontSize: '.9rem' }}>Risposta suggerita</h2>
+    <form action={invia}>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="oggetto" value={oggetto} />
-      <div className="campo">
-        <label htmlFor={`replica-${id}`}>Puoi correggerla prima di inviarla</label>
-        <textarea id={`replica-${id}`} name="corpo" defaultValue={corpo} style={{ minHeight: 240 }} />
-      </div>
+      <details className="piega busta" open={!daSola}>
+        <summary>
+          <div className="oggetto">{daSola ? 'Risponderà così' : 'La tua risposta'}</div>
+          <div className="anteprima">{corpo}</div>
+        </summary>
+        <div className="pila">
+          <textarea className="lunga" name="corpo" defaultValue={corpo} aria-label="Testo della risposta" />
+        </div>
+      </details>
       {esito?.errore && (
-        <div className="avviso pericolo">
+        <div className="avviso pericolo" role="alert">
           <strong>Non inviata.</strong> {esito.errore}
         </div>
       )}
-      <button className="btn principale" type="submit" disabled={inCorso}>
-        {inCorso ? 'Invio in corso…' : 'Invia risposta'}
-      </button>
+      <div className="tasti">
+        <button className={`btn ${daSola ? '' : 'principale'}`} type="submit" disabled={inCorso}>
+          {inCorso ? 'Invio in corso…' : daSola ? 'Invia adesso' : 'Invia risposta'}
+        </button>
+        {children}
+      </div>
     </form>
   );
 }
