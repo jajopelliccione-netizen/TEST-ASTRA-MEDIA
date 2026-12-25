@@ -3,7 +3,8 @@ import { riprendiCliente } from '@/app/azioni';
 import { ModuloAutomatico } from '@/componenti/ModuloAutomatico';
 import { ProvaConversazione } from '@/componenti/ProvaConversazione';
 import { db } from '@/lib/db';
-import { leggiAuto } from '@/worker/auto';
+import { giornoEOra } from '@/lib/quando';
+import { leggiAuto, uscite } from '@/worker/auto';
 import { SETTORI_OSM } from '@/worker/ricerca';
 
 export const dynamic = 'force-dynamic';
@@ -16,9 +17,20 @@ export default async function Automatico() {
   const clienti = affidati.length
     ? await db.lead.findMany({
         where: { id: { in: affidati.map((a) => a.chiave.slice(5)) } },
-        select: { id: true, ragioneSociale: true, citta: true, stato: true },
+        select: {
+          id: true,
+          ragioneSociale: true,
+          citta: true,
+          stato: true,
+          bozze: { where: { stato: { in: ['IN_CODA', 'RISPOSTA_PRONTA'] } }, select: { id: true }, take: 1 },
+        },
       })
     : [];
+  const coda = clienti.some((l) => l.bozze.length) ? await uscite() : null;
+  const prossima = (l: (typeof clienti)[number]) => {
+    const quando = coda && 'quando' in coda && l.bozze[0] ? coda.quando.get(l.bozze[0].id) : undefined;
+    return quando ? ` · prossima email ${giornoEOra(quando)}` : '';
+  };
   const invioVero = String(process.env.INVIO_ATTIVO).toLowerCase() === 'true';
 
   return (
@@ -58,6 +70,7 @@ export default async function Automatico() {
               <span className="chiave">
                 <Link href={`/lead/${l.id}`}>{l.ragioneSociale}</Link> · {l.citta} ·{' '}
                 {l.stato === 'APPROVATA' ? 'prima email in coda' : 'conversazione aperta'}
+                {prossima(l)}
               </span>
               <form action={riprendiCliente}>
                 <input type="hidden" name="leadId" value={l.id} />

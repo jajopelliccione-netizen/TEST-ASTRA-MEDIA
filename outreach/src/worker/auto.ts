@@ -7,6 +7,7 @@
  */
 import { db } from '@/lib/db';
 import { adessoInItalia, festivo, giornoSettimana, momentoAdatto } from '@/lib/calendario';
+import { prevedi } from '@/lib/quando';
 import { inviateOggi } from './invio';
 import { spedisciBozza } from './spedisci';
 
@@ -188,4 +189,34 @@ export async function passaAllaPersona(leadId: string, nome: string, motivo: str
   await riprendi(leadId);
   await db.eventoLog.create({ data: { leadId, tipo: 'PASSA_A_TE', dettaglio: motivo } });
   await avvisa(`Serve te: ${nome}`, `Con ${nome} mi fermo io e continui tu.\nMotivo: ${motivo}.\nTrovi tutto nel pannello.`);
+}
+
+/** Quando esce ogni email in coda (per id della bozza), o perche' e' ferma. */
+export async function uscite(): Promise<{ ferma: string } | { quando: Map<string, Date> }> {
+  if (String(process.env.INVIO_ATTIVO).toLowerCase() !== 'true') return { ferma: 'l’invio vero è spento' };
+  if (!(await leggiAuto()).acceso) return { ferma: '«Automatico» è spento' };
+  const spedibile = { lead: { stato: { notIn: ['NON_CONTATTABILE', 'SCARTATO', 'CLIENTE'] } } };
+  const [risposte, prime, giaOggi] = await Promise.all([
+    db.bozzaEmail.findMany({
+      where: { stato: 'RISPOSTA_PRONTA', modelloLlm: { startsWith: 'auto:' }, ...spedibile },
+      orderBy: { creataIl: 'asc' },
+      select: { id: true },
+      take: 200,
+    }),
+    db.bozzaEmail.findMany({
+      where: { stato: 'IN_CODA', ...spedibile },
+      orderBy: { decisaIl: 'asc' },
+      select: { id: true },
+      take: 200,
+    }),
+    inviateOggi(),
+  ]);
+  return {
+    quando: prevedi({
+      risposte: risposte.map((b) => b.id),
+      prime: prime.map((b) => b.id),
+      giaOggi,
+      tetto: Number(process.env.INVII_MAX_GIORNO) || 25,
+    }),
+  };
 }

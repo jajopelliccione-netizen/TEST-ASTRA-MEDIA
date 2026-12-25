@@ -13,6 +13,8 @@ import {
 } from '@/lib/tipi';
 import { giudica } from '@/lib/giudizio';
 import { dataLeggibile, leggiJson, linkWhatsapp } from '@/lib/util';
+import { giornoEOra } from '@/lib/quando';
+import { uscite } from '@/worker/auto';
 import { cambiaStatoLead, eliminaLead, escludiContatto, preparaLead } from '@/app/azioni';
 
 export const dynamic = 'force-dynamic';
@@ -34,6 +36,14 @@ export default async function DettaglioLead({ params }: { params: Promise<{ id: 
   const soppressione = lead.email
     ? await db.soppressione.findUnique({ where: { email: lead.email } })
     : null;
+
+  // La prossima email: in coda con la sua data, oppure in attesa di una persona
+  const prossima =
+    lead.bozze.find((b) => b.stato === 'IN_CODA' || b.stato === 'RISPOSTA_PRONTA') ??
+    lead.bozze.find((b) => b.stato === 'DA_APPROVARE');
+  const daSola = prossima?.stato === 'IN_CODA' || prossima?.modelloLlm?.startsWith('auto:');
+  const coda = daSola ? await uscite() : null;
+  const quando = coda && 'quando' in coda ? coda.quando.get(prossima!.id) : undefined;
 
   const problemi = leggiJson<string[]>(lead.analisi?.problemi, []);
   const g = giudica(lead.stato, lead.messaggi);
@@ -76,6 +86,41 @@ export default async function DettaglioLead({ params }: { params: Promise<{ id: 
         <div className="avviso attenzione">
           <strong>Ditta individuale.</strong> I contatti sono dati personali: verifica il Registro
           Pubblico delle Opposizioni e tieni la base giuridica documentata.
+        </div>
+      )}
+
+      {prossima && !soppressione && (
+        <div className="riquadro" style={{ marginBottom: 16 }}>
+          <h2>Prossima email</h2>
+          {quando ? (
+            <>
+              <p style={{ fontSize: '1.15rem' }}>
+                <strong>{giornoEOra(quando)}</strong>
+              </p>
+              <p className="aiuto">
+                Parte da sola. L&apos;orario è previsto: può spostarsi se prima c&apos;è da rispondere ad altri clienti.
+              </p>
+            </>
+          ) : daSola ? (
+            <p>È pronta ma ferma: {coda && 'ferma' in coda ? coda.ferma : 'non è fra quelle da spedire'}.</p>
+          ) : (
+            <p>
+              Nessuna data: aspetta il tuo sì in{' '}
+              <Link href={prossima.stato === 'DA_APPROVARE' ? '/approvazioni' : '/risposte'} className="collegamento">
+                {prossima.stato === 'DA_APPROVARE' ? '«Da inviare»' : '«Risposte»'}
+              </Link>
+              .
+            </p>
+          )}
+          <details className="email-pieghevole" style={{ marginTop: 12 }}>
+            <summary>
+              <span className="riga-oggetto">{prossima.oggetto}</span>
+              <span className="apri">leggi il testo</span>
+            </summary>
+            <div className="corpo" style={{ whiteSpace: 'pre-wrap', marginTop: 12 }}>
+              {prossima.corpo}
+            </div>
+          </details>
         </div>
       )}
 
