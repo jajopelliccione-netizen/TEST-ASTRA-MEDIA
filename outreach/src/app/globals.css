@@ -763,18 +763,88 @@ textarea:focus {
 }
 
 /* ── Numeri e barre ─────────────────────────────────────────────────── */
-.numeri {
+.tessere {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
 }
-.numeri b {
-  display: block;
-  font-size: 1.75rem;
+.tessera {
+  display: grid;
+  align-content: space-between;
+  gap: 6px;
+  padding: 17px 20px;
+  border-radius: 18px;
+  background: var(--carta);
+  box-shadow: var(--ombra);
+  color: var(--tenue);
+  font-size: 0.9rem;
+}
+a.tessera {
+  transition: background 0.15s, transform 100ms ease-out;
+}
+a.tessera:hover {
+  background: var(--incavo);
+}
+a.tessera:active {
+  transform: scale(0.98);
+}
+.tessera b {
+  font-size: 2.1rem;
   font-weight: 650;
-  line-height: 1.15;
-  letter-spacing: -0.025em;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: var(--testo);
+}
+.tessera small {
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--tenue);
+}
+.stati .tessera {
+  padding: 13px 16px;
+}
+.stati .tessera b {
+  font-size: 1.45rem;
+}
+.stati .stato {
+  white-space: normal;
+  line-height: 1.25;
+}
+.stati .stato::before {
+  flex-shrink: 0;
+}
+.imbuto {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
   font-variant-numeric: tabular-nums;
+}
+.imbuto th,
+.imbuto td {
+  padding: 6px 0;
+  text-align: right;
+  white-space: nowrap;
+}
+.imbuto th {
+  text-align: left;
+  font-weight: 400;
+  color: var(--tenue);
+}
+.imbuto td:nth-child(2) {
+  width: 100%;
+  padding: 0 16px;
+}
+.imbuto td div {
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: var(--accento);
+}
+.imbuto td:nth-child(3) {
+  font-weight: 600;
+}
+.imbuto td:last-child {
+  min-width: 52px;
+  color: var(--tenue);
 }
 .barra {
   height: 6px;
@@ -847,7 +917,7 @@ textarea:focus {
     flex-direction: column;
     gap: 2px;
     padding: 3px 0;
-    font-size: 0.68rem;
+    font-size: 0.65rem;
     background: none;
   }
   .voci a[aria-current] {
@@ -884,9 +954,27 @@ textarea:focus {
   .due-colonne {
     grid-template-columns: minmax(0, 1fr);
   }
-  .numeri {
-    grid-template-columns: repeat(3, 1fr);
-    row-gap: 18px;
+  .tessere {
+    gap: 10px;
+  }
+  .tessera {
+    padding: 14px;
+    font-size: 0.82rem;
+  }
+  .tessera b {
+    font-size: 1.75rem;
+  }
+  .stati {
+    grid-template-columns: 1fr 1fr;
+  }
+  .stati > :first-child {
+    grid-column: 1 / -1;
+  }
+  .imbuto td:nth-child(2) {
+    padding: 0 10px;
+  }
+  .imbuto td:last-child {
+    min-width: 42px;
   }
   .in-basso {
     right: 16px;

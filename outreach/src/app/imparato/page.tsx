@@ -8,9 +8,7 @@ import { andamento, richiestaDi } from '@/worker/impara';
 export const dynamic = 'force-dynamic';
 
 export default async function Imparato() {
-  const [call, clienti, regole, correzioni, settori, stile, ultime, serve] = await Promise.all([
-    db.lead.count({ where: { call: { some: { stato: { not: 'ANNULLATA' } } } } }),
-    db.lead.count({ where: { stato: 'CLIENTE' } }),
+  const [regole, correzioni, settori, stile, ultime, serve] = await Promise.all([
     db.regola.findMany({ orderBy: { creataIl: 'desc' }, take: 50 }),
     db.correzione.count(),
     andamento(),
@@ -20,16 +18,6 @@ export default async function Imparato() {
   ]);
   const valore = (k: string) => stile.find((s) => s.chiave === k)?.valore ?? '';
   const contattati = settori.filter((s) => s.inviate > 0).sort((a, b) => b.interessati - a.interessati);
-
-  const somma = (k: 'inviate' | 'risposte' | 'interessati') => settori.reduce((t, s) => t + s[k], 0);
-  const contatti = somma('inviate');
-  const tappe: Array<[string, number]> = [
-    ['Contattati', contatti],
-    ['Risposte', somma('risposte')],
-    ['Interessati', somma('interessati')],
-    ['Call', call],
-    ['Clienti', clienti],
-  ];
 
   return (
     <>
@@ -71,18 +59,6 @@ export default async function Imparato() {
               </div>
             </form>
           </details>
-        </div>
-
-        <div className="riquadro">
-          <h2>Risultati</h2>
-          <div className="numeri">
-            {tappe.map(([nome, n]) => (
-              <div key={nome}>
-                <b>{n}</b>
-                <span className="tenue">{nome}</span>
-              </div>
-            ))}
-          </div>
         </div>
 
         <div className="elenco">

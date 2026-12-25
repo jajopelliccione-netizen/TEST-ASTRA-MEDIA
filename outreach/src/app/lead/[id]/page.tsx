@@ -64,7 +64,7 @@ export default async function DettaglioLead({ params }: { params: Promise<{ id: 
 
   return (
     <div className="larga">
-      <Link href="/" className="indietro">
+      <Link href="/clienti" className="indietro">
         ‹ Clienti
       </Link>
       <header className="testata">

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const ICONE = {
+  dashboard: 'M5 20v-7M12 20V4M19 20v-11',
   invia: 'M21 3 10 14M21 3l-7 18-4-7-7-4 18-7Z',
   risposte: 'M4 5h16v11H9l-5 4V5Z',
   clienti: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6 9c0-3.5 2.5-6 6-6s6 2.5 6 6M16 4.5a3.5 3.5 0 0 1 0 6.5M18 14.5c2 .8 3 2.8 3 5.5',
@@ -15,9 +16,10 @@ const ICONE = {
 export function Voci({ daApprovare, risposte }: { daApprovare: number; risposte: number }) {
   const qui = usePathname();
   const voci: Array<[string, string, keyof typeof ICONE, number]> = [
+    ['/', 'Dashboard', 'dashboard', 0],
     ['/approvazioni', 'Da inviare', 'invia', daApprovare],
     ['/risposte', 'Risposte', 'risposte', risposte],
-    ['/', 'Clienti', 'clienti', 0],
+    ['/clienti', 'Clienti', 'clienti', 0],
     ['/automatico', 'Automatico', 'automatico', 0],
     ['/imparato', 'Imparato', 'imparato', 0],
   ];
@@ -27,7 +29,7 @@ export function Voci({ daApprovare, risposte }: { daApprovare: number; risposte:
         <Link
           key={href}
           href={href}
-          aria-current={qui === href || (href === '/' && qui.startsWith('/lead')) ? 'page' : undefined}
+          aria-current={qui === href || (href === '/clienti' && qui.startsWith('/lead')) ? 'page' : undefined}
         >
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d={ICONE[icona]} />

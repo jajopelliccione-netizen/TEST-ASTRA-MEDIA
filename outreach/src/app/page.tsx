@@ -1,88 +1,143 @@
 import Link from 'next/link';
 import { db } from '@/lib/db';
-import { STATI_LEAD, ETICHETTA_STATO, COLORE_STATO, type StatoLead } from '@/lib/tipi';
-import { dataBreve } from '@/lib/util';
+import { giornoEOra } from '@/lib/quando';
+import { STATI_LEAD, ETICHETTA_STATO, COLORE_STATO } from '@/lib/tipi';
+import { dataLeggibile } from '@/lib/util';
+import { uscite } from '@/worker/auto';
+import { andamento } from '@/worker/impara';
+import { inviateOggi } from '@/worker/invio';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Clienti({
-  searchParams,
-}: {
-  searchParams: Promise<{ stato?: string; q?: string }>;
-}) {
-  const { stato, q } = await searchParams;
-
-  const filtro: Record<string, unknown> = {};
-  if (stato && stato !== 'tutti') filtro.stato = stato;
-  if (q) {
-    filtro.OR = [
-      { ragioneSociale: { contains: q } },
-      { citta: { contains: q } },
-      { settore: { contains: q } },
-    ];
-  }
-
-  const [lead, conteggi] = await Promise.all([
-    db.lead.findMany({ where: filtro, orderBy: { aggiornatoIl: 'desc' }, take: 200 }),
+export default async function Dashboard() {
+  const [stati, bozze, settori, call, prossimaCall, oggi, coda] = await Promise.all([
     db.lead.groupBy({ by: ['stato'], _count: { _all: true } }),
+    db.bozzaEmail.groupBy({
+      by: ['stato'],
+      where: { stato: { in: ['DA_APPROVARE', 'RISPOSTA_PRONTA'] } },
+      _count: { _all: true },
+    }),
+    andamento(),
+    db.lead.count({ where: { call: { some: { stato: { not: 'ANNULLATA' } } } } }),
+    db.call.findFirst({
+      where: { stato: { in: ['DA_CONFERMARE', 'CONFERMATA'] }, inizio: { gte: new Date() } },
+      orderBy: { inizio: 'asc' },
+      include: { lead: { select: { ragioneSociale: true } } },
+    }),
+    inviateOggi(),
+    uscite(),
   ]);
-  const perStato = new Map(conteggi.map((c) => [c.stato, c._count._all]));
-  const totale = conteggi.reduce((t, c) => t + c._count._all, 0);
-  const dove = (s?: string) => {
-    const p = new URLSearchParams({ ...(s && { stato: s }), ...(q && { q }) }).toString();
-    return p ? `/?${p}` : '/';
-  };
+
+  const perStato = new Map(stati.map((s) => [s.stato, s._count._all]));
+  const bozzeIn = (stato: string) => bozze.find((b) => b.stato === stato)?._count._all ?? 0;
+  const somma = (k: 'inviate' | 'risposte' | 'interessati') => settori.reduce((t, s) => t + s[k], 0);
+  const contattati = somma('inviate');
+  const tappe: Array<[string, number]> = [
+    ['Contattati', contattati],
+    ['Hanno risposto', somma('risposte')],
+    ['Interessati', somma('interessati')],
+    ['Call fissate', call],
+    ['Clienti', perStato.get('CLIENTE') ?? 0],
+  ];
+  const massimo = Math.max(1, ...tappe.map(([, n]) => n));
+
+  // La prima email che partira' da sola
+  const prima = 'quando' in coda ? [...coda.quando].sort((a, b) => a[1].getTime() - b[1].getTime())[0] : undefined;
+  const prossima = prima
+    ? await db.bozzaEmail.findUnique({
+        where: { id: prima[0] },
+        select: { lead: { select: { id: true, ragioneSociale: true } } },
+      })
+    : null;
 
   return (
     <>
       <header className="testata">
-        <h1>Clienti</h1>
+        <h1>Dashboard</h1>
       </header>
 
-      <form method="get" role="search">
-        <input
-          className="cerca"
-          type="search"
-          name="q"
-          defaultValue={q ?? ''}
-          placeholder="Cerca per nome, città o settore"
-          aria-label="Cerca"
-        />
-        {stato && <input type="hidden" name="stato" value={stato} />}
-      </form>
-
-      <nav className="filtri" aria-label="Filtra per stato">
-        <Link href={dove()} aria-current={stato ? undefined : 'true'}>
-          Tutti <b>{totale}</b>
+      <div className="tessere">
+        <Link href="/approvazioni" className="tessera">
+          <b>{bozzeIn('DA_APPROVARE')}</b>
+          <span>Da approvare</span>
         </Link>
-        {STATI_LEAD.filter((s) => perStato.get(s) || s === stato).map((s) => (
-          <Link key={s} href={dove(s)} aria-current={s === stato ? 'true' : undefined}>
-            {ETICHETTA_STATO[s]} <b>{perStato.get(s) ?? 0}</b>
-          </Link>
-        ))}
-      </nav>
+        <Link href="/risposte" className="tessera">
+          <b>{bozzeIn('RISPOSTA_PRONTA')}</b>
+          <span>Risposte pronte</span>
+        </Link>
+        <div className="tessera">
+          <b>
+            {oggi}
+            <small> / {Number(process.env.INVII_MAX_GIORNO) || 25}</small>
+          </b>
+          <span>Partite oggi</span>
+        </div>
+      </div>
 
-      <div className="elenco">
-        {lead.length === 0 ? (
-          <div className="vuoto">
-            <strong>{totale ? 'Nessun risultato' : 'Ancora nessun cliente'}</strong>
-            {totale ? 'Prova con un altro nome o un altro filtro.' : 'Arrivano da soli, oppure aggiungine uno col +.'}
-          </div>
-        ) : (
-          lead.map((l) => (
-            <Link className="voce a-capo" href={`/lead/${l.id}`} key={l.id}>
+      <div className="pila" style={{ marginTop: 16 }}>
+        <section className="riquadro">
+          <h2>Da contatto a cliente</h2>
+          <table className="imbuto">
+            <tbody>
+              {tappe.map(([nome, n], i) => (
+                <tr key={nome}>
+                  <th scope="row">{nome}</th>
+                  <td>
+                    <div style={{ width: `${(n / massimo) * 100}%` }} />
+                  </td>
+                  <td>{n}</td>
+                  <td>{i > 0 && contattati > 0 ? `${Math.round((n / contattati) * 100)}%` : ''}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        <div className="elenco">
+          {prima && prossima ? (
+            <Link className="voce" href={`/lead/${prossima.lead.id}`}>
               <div>
-                <div className="nome">{l.ragioneSociale}</div>
-                <div className="tenue">
-                  {l.settore} · {l.citta} · {dataBreve(l.aggiornatoIl)}
+                <div className="tenue">Prossima email</div>
+                <div className="nome">{prossima.lead.ragioneSociale}</div>
+                <div className="tenue">{giornoEOra(prima[1])}</div>
+              </div>
+            </Link>
+          ) : (
+            <Link className="voce" href="/automatico">
+              <div>
+                <div className="tenue">Prossima email</div>
+                <div className="nome">
+                  {'ferma' in coda ? `Tutto fermo: ${coda.ferma}` : 'Nessuna in programma'}
                 </div>
               </div>
-              <span className="stato" style={{ '--c': COLORE_STATO[l.stato as StatoLead] } as React.CSSProperties}>
-                {ETICHETTA_STATO[l.stato as StatoLead] ?? l.stato}
-              </span>
             </Link>
-          ))
-        )}
+          )}
+          {prossimaCall && (
+            <Link className="voce" href={`/lead/${prossimaCall.leadId}`}>
+              <div>
+                <div className="tenue">Prossima call</div>
+                <div className="nome">{prossimaCall.lead.ragioneSociale}</div>
+                <div className="tenue">{dataLeggibile(prossimaCall.inizio)}</div>
+              </div>
+            </Link>
+          )}
+        </div>
+      </div>
+
+      <h2 className="titoletto">Clienti per stato</h2>
+      <div className="tessere stati">
+        <Link href="/clienti" className="tessera">
+          <b>{stati.reduce((t, s) => t + s._count._all, 0)}</b>
+          <span>In tutto</span>
+        </Link>
+        {STATI_LEAD.filter((s) => s !== 'SCARTATO' && s !== 'NON_CONTATTABILE').map((s) => (
+          <Link key={s} href={`/clienti?stato=${s}`} className="tessera">
+            <b>{perStato.get(s) ?? 0}</b>
+            <span className="stato" style={{ '--c': COLORE_STATO[s] } as React.CSSProperties}>
+              {ETICHETTA_STATO[s]}
+            </span>
+          </Link>
+        ))}
       </div>
     </>
   );

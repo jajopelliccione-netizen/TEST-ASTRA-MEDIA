@@ -100,7 +100,7 @@ export async function eliminaLead(form: FormData) {
   await ricorda([lead]);
   await db.lead.delete({ where: { id } });
   revalidatePath('/');
-  redirect('/');
+  redirect('/clienti');
 }
 
 // ── Analisi del sito, scrittura e invio ─────────────────────────────────
