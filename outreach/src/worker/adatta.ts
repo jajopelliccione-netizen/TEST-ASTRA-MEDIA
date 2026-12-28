@@ -1,8 +1,8 @@
 /**
  * Quando il titolare corregge un'email, anche le altre in attesa si adeguano.
  *
- * Si riscrivono solo le bozze nate prima dell'ultimo riassunto dello stile, una
- * per volta. Quelle che ha gia' corretto lui non si toccano: hanno modello
+ * Si riscrivono solo le bozze nate prima dell'ultimo riassunto dello stile, o senza
+ * AI, una per volta. Quelle che ha gia' corretto lui non si toccano: hanno modello
  * 'corretta' o, se di prima, l'evento BOZZA_RISCRITTA.
  */
 import { db } from '@/lib/db';
@@ -11,12 +11,28 @@ import { LIMITE_GROQ } from './ai';
 import { componiEmail, scriviSuMisura, TESTO_NON_ADATTO } from './email';
 import { aggiornaStile, leggi, scrivi, stileDaAggiornare } from './impara';
 
+/**
+ * Solo le prossime che vedra': riscriverle tutte a ogni correzione finirebbe il
+ * limite giornaliero dell'AI. Le altre si adattano quando arriva il loro turno.
+ */
+const PROSSIME = 10;
+
 async function inAttesa() {
-  const [quando, fatte] = await Promise.all([leggi('stile_quando'), leggi('stile_fatte')]);
-  if (!quando) return { dove: null, fatte: [] as string[] };
+  const [quando, fatte, prossime] = await Promise.all([
+    leggi('stile_quando'),
+    leggi('stile_fatte'),
+    db.bozzaEmail.findMany({ where: { stato: 'DA_APPROVARE' }, orderBy: { creataIl: 'asc' }, take: PROSSIME, select: { id: true } }),
+  ]);
   const gia = leggiJson<string[]>(fatte, []);
+  const id = prossime.map((b) => b.id).filter((x) => !gia.includes(x));
   return {
-    dove: { stato: 'DA_APPROVARE', modelloLlm: 'scheda', creataIl: { lt: new Date(quando) }, id: { notIn: gia }, lead: { eventi: { none: { tipo: 'BOZZA_RISCRITTA' } } } },
+    dove: {
+      stato: 'DA_APPROVARE',
+      id: { in: id },
+      // 'base': scritta senza AI perche' il limite era finito
+      OR: [{ modelloLlm: 'base' }, ...(quando ? [{ modelloLlm: 'scheda', creataIl: { lt: new Date(quando) } }] : [])],
+      lead: { eventi: { none: { tipo: 'BOZZA_RISCRITTA' } } },
+    },
     fatte: gia,
   };
 }
@@ -28,7 +44,7 @@ export type Passo =
 
 export async function daAdattare(): Promise<number> {
   const { dove } = await inAttesa();
-  return dove ? db.bozzaEmail.count({ where: dove }) : 0;
+  return db.bozzaEmail.count({ where: dove });
 }
 
 export async function serveAdattare(): Promise<boolean> {
@@ -41,7 +57,6 @@ export async function adattaUnPasso(puoAspettare = false): Promise<Passo> {
   if (stile !== 'uguale') return { fatto: stile === 'nuovo' ? 'stile' : stile, restano: await daAdattare() };
 
   const { dove, fatte } = await inAttesa();
-  if (!dove) return { fatto: 'niente', restano: 0 };
   const [bozza, quante] = await Promise.all([
     db.bozzaEmail.findFirst({ where: dove, orderBy: { creataIl: 'asc' }, include: { lead: { include: { analisi: true } } } }),
     db.bozzaEmail.count({ where: dove }),
@@ -73,8 +88,8 @@ export async function adattaUnPasso(puoAspettare = false): Promise<Passo> {
   // Se intanto il titolare l'ha corretta o inviata, vince lui
   const { oggetto, corpo } = nuova;
   const { count } = await db.bozzaEmail.updateMany({
-    where: { id: bozza.id, stato: 'DA_APPROVARE', modelloLlm: 'scheda', corpo: bozza.corpo },
-    data: { oggetto, corpo },
+    where: { id: bozza.id, stato: 'DA_APPROVARE', modelloLlm: bozza.modelloLlm, corpo: bozza.corpo },
+    data: { oggetto, corpo, modelloLlm: 'scheda' },
   });
   if (!count) return { fatto: 'saltata', restano: quante - 1 };
   return { fatto: 'bozza', restano: quante - 1, id: bozza.id, oggetto, corpo };

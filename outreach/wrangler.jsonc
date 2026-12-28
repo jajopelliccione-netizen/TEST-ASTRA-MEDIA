@@ -30,8 +30,8 @@
     // Interruttore generale: con "false" ogni invio e' solo simulato
     "INVIO_ATTIVO": "true",
     // Schede nuove al giorno, e quante al massimo in attesa in «Da inviare»
-    "BOZZE_AL_GIORNO": "10",
-    "BOZZE_IN_ATTESA_MAX": "15",
+    "BOZZE_AL_GIORNO": "50",
+    "BOZZE_IN_ATTESA_MAX": "100",
     "MITTENTE_EMAIL": "proposte@proposte.astragency.it",
     "MITTENTE_NOME": "Astra Agency",
     "REPLY_TO": "info@astragency.it",
@@ -42,6 +42,7 @@
     "URL_DISISCRIZIONE": "https://astragency.it/api/disiscrizione",
     "URL_API_SITO": "https://astragency.it/api"
   },
-  // Il secondo legge le risposte ogni cinque minuti e manda quelle pronte. Il primo: ogni mezz'ora, tutti i giorni, 7-16 UTC (8-17 in Italia d'inverno, 9-18 d'estate)
-  "triggers": { "crons": ["*/30 7-16 * * *", "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"] }
+  // 1: manda una prima email ogni mezz'ora, 7-16 UTC (8-17 in Italia d'inverno, 9-18 d'estate).
+  // 2: cerca attivita' e prepara le bozze, giorno e notte. 3: legge le risposte e manda quelle pronte.
+  "triggers": { "crons": ["*/30 7-16 * * *", "4,9,14,19,24,29,34,39,44,49,54,59 * * * *", "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"] }
 }

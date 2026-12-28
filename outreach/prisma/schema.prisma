@@ -111,6 +111,8 @@ model BozzaEmail {
   inviata Messaggio[]
 
   @@index([stato])
+  @@index([leadId])
+  @@index([creataIl])
 }
 
 /// Ogni email scambiata con il lead, in uscita e in entrata.
@@ -139,6 +141,7 @@ model Messaggio {
   estrazione Estrazione?
 
   @@index([leadId, dataIl])
+  @@index([direzione, dataIl])
 }
 
 /// Cosa l'AI ha capito da una risposta del cliente (passo 5).
@@ -206,6 +209,8 @@ model EventoLog {
   creatoIl DateTime @default(now())
 
   @@index([creatoIl])
+  @@index([leadId])
+  @@index([tipo, creatoIl])
 }
 
 /// Tutte le aziende gia' proposte, contattate o scartate. Resta anche se la

@@ -12,8 +12,8 @@
  * bloccare tutto.
  */
 
-import { chiediGroq, scrivi } from './ai';
-import { COME_USARE_LO_STILE, lezioni, senzaFirma } from './impara';
+import { chiediGroq, LIMITE_GROQ, scrivi } from './ai';
+import { COME_USARE_LO_STILE, lezioni, senzaFirma, leggi, scrivi as segna } from './impara';
 import type { EsitoAnalisi } from './analisi';
 
 export type DatiEmail = {
@@ -363,10 +363,29 @@ export async function scriviSuMisura(
   return buona ? { ...base, oggetto, corpo: `${corpo}\n\n${piePagina()}` } : { errore: TESTO_NON_ADATTO };
 }
 
-/** Come `scriviSuMisura`, ma se l'AI non c'e' o sbaglia resta il testo di partenza. */
+/**
+ * Bozze nuove al giorno che puo' scrivere Cloudflare quando Groq ha finito il suo
+ * limite. Poche: e' la stessa AI che legge le risposte dei clienti.
+ */
+const RISERVA_AL_GIORNO = 15;
+async function usaRiserva(): Promise<boolean> {
+  const oggi = new Date().toISOString().slice(0, 10);
+  const [giorno, n] = (await leggi('riserva_ai')).split(':');
+  const usate = giorno === oggi ? Number(n) : 0;
+  if (usate >= RISERVA_AL_GIORNO) return false;
+  await segna('riserva_ai', `${oggi}:${usate + 1}`);
+  return true;
+}
+
+/**
+ * Come `scriviSuMisura`, ma non resta mai senza testo: se l'AI non puo', quello di
+ * partenza, segnato 'base' perche' adatta.ts lo riscriva appena c'e' posto.
+ */
 export async function personalizza(base: EmailGenerata, lead: DatiEmail, cosaSappiamo: string): Promise<EmailGenerata> {
-  const r = await scriviSuMisura(base, lead, cosaSappiamo);
-  return 'errore' in r ? { ...base, corpo: `${base.corpo.trim()}\n\n${piePagina()}` } : r;
+  let r = await scriviSuMisura(base, lead, cosaSappiamo, true);
+  if ('errore' in r && r.errore === LIMITE_GROQ && (await usaRiserva())) r = await scriviSuMisura(base, lead, cosaSappiamo);
+  if (!('errore' in r)) return r;
+  return { ...base, corpo: `${base.corpo.trim()}\n\n${piePagina()}`, modello: r.errore === TESTO_NON_ADATTO ? base.modello : 'base' };
 }
 
 /** Riscrive un'email come chiede il titolare. Se non riesce lo dice, e il testo resta com'era. */

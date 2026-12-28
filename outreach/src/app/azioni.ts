@@ -310,7 +310,7 @@ export async function provaVera(_prima: unknown, form: FormData): Promise<{ ok: 
 }
 
 /** Una bozza toccata dal titolare non viene piu' riscritta da sola. */
-const segnata = (modello: string | null) => (modello === 'scheda' ? 'corretta' : modello);
+const segnata = (modello: string | null) => (modello === 'scheda' || modello === 'base' ? 'corretta' : modello);
 
 /** Correzione a mano: si salva e insegna subito, senza aspettare l'invio. */
 export async function salvaCorrezione(form: FormData): Promise<{ ok: true } | { errore: string }> {

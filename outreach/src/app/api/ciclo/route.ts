@@ -7,8 +7,8 @@
  * un segreto: CRON_SEGRETO, confrontato in tempo costante per non lasciare
  * capire dai tempi di risposta quanti caratteri iniziali sono giusti.
  *
- * Chi avesse il segreto potrebbe solo far preparare qualche bozza in piu': il
- * ciclo non manda email.
+ * Chi avesse il segreto potrebbe solo anticipare una prima email gia' approvata,
+ * negli orari consentiti.
  */
 
 import { segretoGiusto } from '@/lib/segreto';

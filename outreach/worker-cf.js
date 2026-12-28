@@ -5,8 +5,24 @@
 import app from './.open-next/worker.js';
 import { copiaInviate, leggiPosta } from './posta.js';
 
+const PREPARA_SCHEDE = '4,9,14,19,24,29,34,39,44,49,54,59 * * * *';
 // Non in punto: le risposte che partono da qui devono avere orari da persona
 const OGNI_CINQUE_MINUTI = '2,7,12,17,22,27,32,37,42,47,52,57 * * * *';
+
+/** Uguali a migrazioni/0003_indici.sql. Se ci sono gia' non succede niente. */
+const INDICI = [
+  ['EventoLog', 'leadId'],
+  ['EventoLog', 'tipo', 'creatoIl'],
+  ['BozzaEmail', 'leadId'],
+  ['BozzaEmail', 'creataIl'],
+  ['Messaggio', 'direzione', 'dataIl'],
+];
+const creaIndici = (db) =>
+  db.batch(
+    INDICI.map(([t, ...c]) =>
+      db.prepare(`CREATE INDEX IF NOT EXISTS "${t}_${c.join('_')}_idx" ON "${t}"(${c.map((x) => `"${x}"`).join(', ')})`),
+    ),
+  );
 
 export default {
   fetch: app.fetch,
@@ -26,7 +42,11 @@ export default {
       if (!r.ok) throw new Error(`${rotta}: ${r.status}`);
     };
 
-    if (evento.cron !== OGNI_CINQUE_MINUTI) return chiama('/api/ciclo');
+    if (evento.cron === PREPARA_SCHEDE) return chiama('/api/schede');
+    if (evento.cron !== OGNI_CINQUE_MINUTI) {
+      await creaIndici(env.DB).catch((e) => console.error('indici:', String(e)));
+      return chiama('/api/ciclo');
+    }
     // Prima la posta: se il cliente ha riscritto, la vecchia replica non parte piu'
     let esito;
     try {

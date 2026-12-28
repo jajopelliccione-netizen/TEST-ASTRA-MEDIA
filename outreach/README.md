@@ -163,10 +163,13 @@ cliente (`src/worker/auto.ts`) finché fissa una call o riceve un numero WhatsAp
 - ogni replica passa da `controlla()`: prezzi nella fascia, orari liberi, niente
   sconti, garanzie o link. Al primo dubbio si ferma e avvisa. Prove: `prove/automatico.ts`.
 
-- **Ogni mezz'ora, 7-16 UTC** (`/api/ciclo`): cerca attività nei capoluoghi di
+- **Ogni mezz'ora, 7-16 UTC** (`/api/ciclo`): manda una prima email approvata.
+  Se non ce ne sono, una volta al giorno rilegge correzioni e reazioni e aggiorna «Imparato».
+- **Ogni cinque minuti, giorno e notte** (`/api/schede`): cerca attività nei capoluoghi di
   tutta Italia (`src/lib/citta.ts`, o solo in `RICERCA_CITTA` se impostata), guarda il sito, prepara scheda e bozza in «Da inviare». Fino a
-  `BOZZE_AL_GIORNO`, e si ferma con `BOZZE_IN_ATTESA_MAX` bozze in coda. Una volta
-  al giorno rilegge correzioni e reazioni e aggiorna le regole di «Imparato».
+  `BOZZE_AL_GIORNO`, e si ferma con `BOZZE_IN_ATTESA_MAX` bozze in coda. Se il
+  limite gratuito di Groq finisce, poche bozze le scrive Workers AI e le altre restano col
+  testo di partenza finché `adatta.ts` non le riscrive.
 - **Ogni cinque minuti** (`posta.js`): legge `IMAP_USER` senza modificare niente e porta in
   «Risposte» solo le email dei contatti a cui abbiamo scritto. Serve il segreto
   `IMAP_PASSWORD`; senza, non fa niente.
