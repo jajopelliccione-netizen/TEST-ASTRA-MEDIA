@@ -68,7 +68,6 @@ export default async function Dashboard() {
         <div className="tessera">
           <b>
             {oggi}
-            <small> / {Number(process.env.INVII_MAX_GIORNO) || 25}</small>
           </b>
           <span>Partite oggi</span>
         </div>

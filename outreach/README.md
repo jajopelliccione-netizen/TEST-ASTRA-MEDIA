@@ -222,6 +222,7 @@ Ancora da fare, e **nessuna email deve partire prima**:
 4. verifica sul Registro Pubblico delle Opposizioni per le ditte individuali;
 5. SPF, DKIM e DMARC sul dominio secondario, **prima** del primo invio.
 
-Sul volume: si parte da 20-30 email al giorno e si sale piano
-(`INVII_MAX_GIORNO`). Un dominio nuovo che manda 500 email il primo giorno
+Sul volume non c'è un tetto, per scelta del titolare. In automatico parte una prima
+email ogni mezz'ora (al massimo 18 al giorno); quelle mandate a mano si aggiungono,
+e conviene salire piano. Un dominio nuovo che manda 500 email il primo giorno
 finisce nello spam e non ne esce più.

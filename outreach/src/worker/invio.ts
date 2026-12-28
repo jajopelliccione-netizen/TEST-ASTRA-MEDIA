@@ -32,11 +32,6 @@ function invioAttivo(): boolean {
   return String(process.env.INVIO_ATTIVO).toLowerCase() === 'true';
 }
 
-function tettoGiornaliero(): number {
-  const n = Number(process.env.INVII_MAX_GIORNO);
-  return Number.isFinite(n) && n > 0 ? n : 25;
-}
-
 /** Quante email sono gia' partite oggi. */
 export async function inviateOggi(): Promise<number> {
   const inizioGiorno = new Date();
@@ -54,13 +49,11 @@ export async function motiviPerNonInviare(
   corpo: string,
   {
     allinea = true,
-    risposta = false,
     contesto,
   }: {
     allinea?: boolean;
-    risposta?: boolean;
     /** Dati gia' letti, per controllare tante email con una lettura sola */
-    contesto?: { soppressi: Map<string, string>; giaOggi: number };
+    contesto?: { soppressi: Map<string, string> };
   } = {},
 ): Promise<string[]> {
   const motivi: string[] = [];
@@ -89,12 +82,6 @@ export async function motiviPerNonInviare(
   if (/\[INSERISCI/i.test(corpo)) motivi.push('C’è ancora un punto da completare: cerca [INSERISCI nel testo.');
 
   for (const m of cosaMancaPerLegge(corpo)) motivi.push(`Email incompleta: ${m}.`);
-
-  const giaOggi = contesto?.giaOggi ?? (await inviateOggi());
-  const tetto = tettoGiornaliero();
-  // Il tetto vale per chi non ci conosce, non per chi ci ha appena scritto
-  if (!risposta && giaOggi >= tetto)
-    motivi.push(`Raggiunto il tetto di ${tetto} invii al giorno (${giaOggi} già partite). Riprova domani.`);
 
   if (!process.env.BREVO_API_KEY)
     motivi.push('BREVO_API_KEY non configurata: non c’è da dove spedire.');
@@ -172,7 +159,7 @@ export async function inviaProva(destinatario: string, bozzaId: string): Promise
   if (azienda || ricordata) return { errore: 'È l’indirizzo di un’azienda dell’elenco: per la prova usa il tuo.' };
   if (prove >= PROVE_AL_GIORNO) return { errore: `Massimo ${PROVE_AL_GIORNO} prove al giorno.` };
 
-  const motivi = await motiviPerNonInviare(email, bozza.corpo, { risposta: true });
+  const motivi = await motiviPerNonInviare(email, bozza.corpo);
   if (motivi.length) return { errore: motivi.join(' ') };
 
   // Contata prima di spedire; l'indirizzo non si conserva
@@ -198,7 +185,7 @@ export async function inviaEmail(opzioni: {
   const { leadId, bozzaId, destinatario, oggetto, corpo, rispostaA } = opzioni;
   const eRisposta = rispostaA !== undefined;
 
-  const motivi = await motiviPerNonInviare(destinatario, corpo, { risposta: eRisposta });
+  const motivi = await motiviPerNonInviare(destinatario, corpo);
   if (motivi.length > 0) return { ok: false, motivo: motivi.join(' '), bloccante: true };
 
   const mittenteEmail = process.env.MITTENTE_EMAIL!;

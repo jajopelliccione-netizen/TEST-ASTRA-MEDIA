@@ -32,7 +32,7 @@ export default async function DaInviare() {
   const soppressi = new Map(
     (await db.soppressione.findMany({ where: { email: { in: email } } })).map((s) => [s.email, s.motivo]),
   );
-  const contesto = { soppressi, giaOggi: partiteOggi };
+  const contesto = { soppressi };
 
   // I motivi di blocco si calcolano qui, una volta: cosi' il tasto arriva gia'
   // spento e con la spiegazione, invece di fallire dopo il click.
@@ -56,7 +56,6 @@ export default async function DaInviare() {
     })),
   );
 
-  const tetto = Number(process.env.INVII_MAX_GIORNO) || 25;
   const invioVero = String(process.env.INVIO_ATTIVO).toLowerCase() === 'true';
 
   return (
@@ -64,7 +63,7 @@ export default async function DaInviare() {
       <header className="testata">
         <h1>Da inviare</h1>
         <p className="sottotitolo">
-          Approva, e da lì scrive e risponde lui. Oggi partite {partiteOggi} su {tetto}.
+          Approva, e da lì scrive e risponde lui. Oggi partite {partiteOggi}.
         </p>
       </header>
 

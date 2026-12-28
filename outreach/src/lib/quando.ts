@@ -4,7 +4,7 @@
  * Le prime email escono una ogni mezz'ora. Le risposte partono in
  * fretta ma non all'istante: qualche minuto, ogni volta diverso, e mai in punto.
  */
-import { adessoInItalia, momentoAdatto } from './calendario';
+import { momentoAdatto } from './calendario';
 
 const MINUTO = 60_000;
 const CINQUE = 5 * MINUTO;
@@ -34,30 +34,25 @@ export function partenza(id: string, arrivo: Date): Date {
 
 /**
  * Le risposte: una per giro, ai minuti 2, 7, 12… Le prime email: una ogni
- * mezz'ora dalle 7:00 alle 16:30 UTC, fino al tetto del giorno. Sono i `crons`
+ * mezz'ora dalle 7:00 alle 16:30 UTC. Sono i `crons`
  * di wrangler.jsonc. Gli elenchi arrivano nell'ordine di uscita.
  */
 export function prevedi(
-  { risposte, prime, giaOggi, tetto }: { risposte: Array<{ id: string; dal: Date }>; prime: string[]; giaOggi: number; tetto: number },
+  { risposte, prime }: { risposte: Array<{ id: string; dal: Date }>; prime: string[] },
   adesso = new Date(),
 ): Map<string, Date> {
   const quando = new Map<string, Date>();
   const p = [...prime];
   let r = [...risposte];
-  let giorno = adessoInItalia(adesso).giorno;
-  let partite = giaOggi;
   const inizio = Math.floor(adesso.getTime() / MEZZORA) * MEZZORA;
   // Sessanta giorni: oltre, una data non vorrebbe dire niente
   for (let i = 0; i < 12 * 24 * 60 && (r.length || p.length); i++) {
     const t = inizio + i * CINQUE;
     const giro = new Date(t);
     if (!momentoAdatto(giro)) continue;
-    const oggi = adessoInItalia(giro).giorno;
-    if (oggi !== giorno) [giorno, partite] = [oggi, 0];
     const ora = giro.getUTCHours();
-    if (t % MEZZORA === 0 && giro > adesso && ora >= 7 && ora <= 16 && p.length && partite < tetto) {
+    if (t % MEZZORA === 0 && giro > adesso && ora >= 7 && ora <= 16 && p.length) {
       quando.set(p.shift()!, giro);
-      partite++;
     }
     const giroRisposte = new Date(t + 2 * MINUTO);
     const tocca = giroRisposte > adesso ? r.find((x) => x.dal <= giroRisposte) : undefined;

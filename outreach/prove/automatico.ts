@@ -8,10 +8,9 @@ const liberi = ['2026-12-29T10:00', '2026-12-29T10:30'];
 const no = (t: string, a: 'RISPONDI' | 'CALL' = 'RISPONDI', o: string | null = null, k = c) => controlla(`Buongiorno, grazie per il messaggio. ${t}`, a, o, k, liberi) !== null;
 const chi = (n: number, p = 'p') => Array.from({ length: n }, (_, i) => p + i);
 const natale = new Date('2026-12-25T10:00:00Z');
-const q = prevedi({ risposte: chi(3, 'r').map((id) => ({ id, dal: new Date('2026-12-28T08:40:00Z') })), prime: chi(12), giaOggi: 0, tetto: 10 }, natale);
+const q = prevedi({ risposte: chi(3, 'r').map((id) => ({ id, dal: new Date('2026-12-28T08:40:00Z') })), prime: chi(20) }, natale);
 const ora = (id: string) => giornoEOra(q.get(id)!);
-const pieno = prevedi({ risposte: [], prime: ['x'], giaOggi: 10, tetto: 10 }, new Date('2026-12-29T09:10:00Z'));
-const luglio = prevedi({ risposte: [], prime: ['x'], giaOggi: 0, tetto: 10 }, new Date('2027-07-05T20:00:00Z'));
+const luglio = prevedi({ risposte: [], prime: ['x'] }, new Date('2027-07-05T20:00:00Z'));
 const ids = Array.from({ length: 200 }, () => crypto.randomUUID());
 const minuti = (id: string, quando: string) => (partenza(id, new Date(quando)).getTime() - Date.parse(quando)) / 60_000;
 const attese = ids.map((id) => minuti(id, '2026-12-29T09:00:00Z'));
@@ -35,12 +34,11 @@ const prove: Array<[string, boolean]> = [
   ['conferma senza orario: fermo', no('La call è confermata.')],
   ['le risposte escono distanziate e mai in punto', ora('r0') === 'lunedì 28 dicembre alle 09:42' && ora('r1') === 'lunedì 28 dicembre alle 09:47' && ora('r2') === 'lunedì 28 dicembre alle 09:52'],
   ['una prima email ogni mezz’ora da lunedì 28 alle 9', ora('p0') === 'lunedì 28 dicembre alle 09:00' && ora('p1') === 'lunedì 28 dicembre alle 09:30'],
-  ['oltre dieci al giorno si passa al giorno dopo', ora('p9') === 'lunedì 28 dicembre alle 13:30' && ora('p10') === 'martedì 29 dicembre alle 09:00'],
+  ['nessun tetto: si va avanti fino alle 17:30, poi il giorno dopo', ora('p17') === 'lunedì 28 dicembre alle 17:30' && ora('p18') === 'martedì 29 dicembre alle 09:00'],
   ['in orario: attesa fra 4 e 12 minuti, diversa', attese.every((m) => m >= 4 && m <= 12) && new Set(attese).size === 9],
   ['di sera: la mattina dopo, fra 9:05 e 9:40', ids.every((id) => { const o = oraIt(id, '2026-12-29T20:00:00Z'); return o >= '2026-12-30 09:05' && o <= '2026-12-30 09:40'; })],
   ['alle 17:58: non parte dopo le 18', ids.every((id) => { const o = oraIt(id, '2026-12-29T16:58:00Z'); return o >= '2026-12-30 09:05' && o <= '2026-12-30 09:40'; })],
   ['a Natale: lunedì 28', ids.every((id) => oraIt(id, '2026-12-25T10:00:00Z').startsWith('2026-12-28'))],
-  ['tetto già raggiunto: domani', giornoEOra(pieno.get('x')!) === 'mercoledì 30 dicembre alle 09:00'],
   ['ora legale: alle 9 italiane', giornoEOra(luglio.get('x')!) === 'martedì 6 luglio alle 09:00'],
 ];
 for (const [n, ok] of prove) console.log(ok ? 'OK  ' : 'NO  ', n);

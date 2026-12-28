@@ -9,7 +9,6 @@ import type { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { adessoInItalia, festivo, giornoSettimana, momentoAdatto } from '@/lib/calendario';
 import { partenza, prevedi } from '@/lib/quando';
-import { inviateOggi } from './invio';
 import { spedisciBozza } from './spedisci';
 
 export type ConfigAuto = {
@@ -151,7 +150,6 @@ export async function lavoraCoda(quali: 'prime' | 'risposte'): Promise<number> {
       })
     ).filter((b) => partenza(b.id, b.creataIl) <= adesso);
   } else {
-    if ((await inviateOggi()) >= (Number(process.env.INVII_MAX_GIORNO) || 25)) return 0;
     pronte = await db.bozzaEmail.findMany({ where: { stato: 'IN_CODA' }, orderBy: { decisaIl: 'asc' }, take: 1, include: { lead: true } });
   }
 
@@ -220,7 +218,7 @@ export async function uscite(): Promise<{ ferma: string } | { quando: Map<string
   if (String(process.env.INVIO_ATTIVO).toLowerCase() !== 'true') return { ferma: 'l’invio vero è spento' };
   if (!(await leggiAuto()).acceso) return { ferma: '«Automatico» è spento' };
   const spedibile = { lead: { stato: { notIn: ['NON_CONTATTABILE', 'SCARTATO', 'CLIENTE'] } } };
-  const [risposte, prime, giaOggi] = await Promise.all([
+  const [risposte, prime] = await Promise.all([
     db.bozzaEmail.findMany({
       where: { stato: 'RISPOSTA_PRONTA', modelloLlm: { startsWith: 'auto:' }, ...spedibile },
       orderBy: { creataIl: 'asc' },
@@ -233,14 +231,11 @@ export async function uscite(): Promise<{ ferma: string } | { quando: Map<string
       select: { id: true },
       take: 200,
     }),
-    inviateOggi(),
   ]);
   return {
     quando: prevedi({
       risposte: risposte.map((b) => ({ id: b.id, dal: partenza(b.id, b.creataIl) })),
       prime: prime.map((b) => b.id),
-      giaOggi,
-      tetto: Number(process.env.INVII_MAX_GIORNO) || 25,
     }),
   };
 }
