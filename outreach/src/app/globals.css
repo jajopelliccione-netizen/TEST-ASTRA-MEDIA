@@ -370,6 +370,14 @@ a.voce::after {
   background: color-mix(in srgb, var(--c) 12%, transparent);
 }
 
+/* Conferma dentro una riga */
+.conferma {
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+  text-align: right;
+}
+
 /* ── Filtri ─────────────────────────────────────────────────────────── */
 .filtri {
   display: flex;
@@ -988,6 +996,12 @@ a.tessera:active {
   }
   .voce.a-capo > :first-child {
     flex-basis: 100%;
+  }
+  .voce.a-capo > .tasti,
+  .voce.a-capo > .conferma {
+    margin-top: 6px;
+    justify-items: start;
+    text-align: left;
   }
   .voce.a-capo > .stato {
     flex: 1;

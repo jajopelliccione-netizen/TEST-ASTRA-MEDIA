@@ -6,7 +6,7 @@ import { db } from '@/lib/db';
 import { STATI_LEAD, type StatoLead } from '@/lib/tipi';
 import { analizzaSito } from '@/worker/analisi';
 import { preparaScheda } from '@/worker/prepara';
-import { affida, leggiAuto, orarioLeggibile, riprendi, salvaAuto } from '@/worker/auto';
+import { anticipa, affida, leggiAuto, orarioLeggibile, riprendi, salvaAuto } from '@/worker/auto';
 import { ricorda } from '@/worker/memoria';
 import { decidi } from '@/worker/risposte';
 import { PREFISSO_RICHIESTA } from '@/worker/impara';
@@ -215,6 +215,13 @@ export async function affidaCliente(form: FormData): Promise<{ ok: true; inCoda:
   await imparaCorrezione(id, 'PRIMA_EMAIL', bozza.lead.settore, bozza.corpo, corpo);
   await registra('AFFIDATO', bozza.leadId);
   return { ok: true, inCoda: true };
+}
+
+/** «Invia subito» in «Automatico»: anticipa l'email programmata, che resta affidata a lui. */
+export async function inviaSubito(leadId: string): Promise<{ ok: true } | { errore: string }> {
+  const esito = await anticipa(String(leadId));
+  revalidatePath('/automatico');
+  return esito;
 }
 
 /** Accende o spegne l'automatico e salva orari e prezzi. */

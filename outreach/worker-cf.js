@@ -3,7 +3,7 @@
  * lavori pianificati, che chiamano le rotte interne senza passare dalla rete.
  */
 import app from './.open-next/worker.js';
-import { leggiPosta } from './posta.js';
+import { copiaInviate, leggiPosta } from './posta.js';
 
 // Non in punto: le risposte che partono da qui devono avere orari da persona
 const OGNI_CINQUE_MINUTI = '2,7,12,17,22,27,32,37,42,47,52,57 * * * *';
@@ -35,6 +35,7 @@ export default {
       );
     } finally {
       await chiama('/api/stile').catch((e) => console.error(String(e)));
+      console.log('inviate:', await copiaInviate(env).catch((e) => String(e)));
     }
     console.log('posta:', esito);
   },

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { riprendiCliente } from '@/app/azioni';
+import { InviaSubito } from '@/componenti/InviaSubito';
 import { ModuloAutomatico } from '@/componenti/ModuloAutomatico';
 import { ProvaConversazione } from '@/componenti/ProvaConversazione';
 import { db } from '@/lib/db';
@@ -22,7 +23,11 @@ export default async function Automatico() {
           ragioneSociale: true,
           citta: true,
           stato: true,
-          bozze: { where: { stato: { in: ['IN_CODA', 'RISPOSTA_PRONTA'] } }, select: { id: true }, take: 1 },
+          bozze: {
+            where: { OR: [{ stato: 'IN_CODA' }, { stato: 'RISPOSTA_PRONTA', modelloLlm: { startsWith: 'auto:' } }] },
+            select: { id: true },
+            take: 1,
+          },
         },
       })
     : [];
@@ -56,20 +61,31 @@ export default async function Automatico() {
         {clienti.length === 0 ? (
           <div className="vuoto">Nessuno, per ora. Approvane uno in «Da inviare».</div>
         ) : (
-          clienti.map((l) => (
-            <div className="voce" key={l.id}>
-              <Link href={`/lead/${l.id}`}>
-                <div className="nome">{l.ragioneSociale}</div>
-                <div className="tenue">{prossima(l)}</div>
-              </Link>
+          clienti.map((l) => {
+            const continuo = (
               <form action={riprendiCliente}>
                 <input type="hidden" name="leadId" value={l.id} />
                 <button className="btn piccolo" type="submit">
                   Continuo io
                 </button>
               </form>
-            </div>
-          ))
+            );
+            return (
+              <div className="voce a-capo" key={l.id}>
+                <Link href={`/lead/${l.id}`}>
+                  <div className="nome">{l.ragioneSociale}</div>
+                  <div className="tenue">{prossima(l)}</div>
+                </Link>
+                {invioVero && l.bozze.length > 0 ? (
+                  <InviaSubito leadId={l.id} nome={l.ragioneSociale}>
+                    {continuo}
+                  </InviaSubito>
+                ) : (
+                  continuo
+                )}
+              </div>
+            );
+          })
         )}
       </div>
 

@@ -5,6 +5,7 @@
  * L'AI propone, ma decide questo file: ogni testo passa da `controlla`, e al
  * primo dubbio la conversazione torna a una persona.
  */
+import type { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { adessoInItalia, festivo, giornoSettimana, momentoAdatto } from '@/lib/calendario';
 import { partenza, prevedi } from '@/lib/quando';
@@ -154,38 +155,57 @@ export async function lavoraCoda(quali: 'prime' | 'risposte'): Promise<number> {
     pronte = await db.bozzaEmail.findMany({ where: { stato: 'IN_CODA' }, orderBy: { decisaIl: 'asc' }, take: 1, include: { lead: true } });
   }
 
-  let partite = 0;
-  for (const b of pronte.slice(0, 1)) {
-    if (!(await affidato(b.leadId)) || ['NON_CONTATTABILE', 'SCARTATO', 'CLIENTE'].includes(b.lead.stato)) continue;
-    const [, azione, ...resto] = (b.modelloLlm ?? '').split(':');
-    const orario = azione === 'CALL' ? resto.join(':') : null;
-
-    // Nel frattempo l'orario puo' essere stato preso o i limiti cambiati
-    const motivo =
-      b.stato === 'RISPOSTA_PRONTA'
-        ? controlla(b.corpo.split('\n\n—\n')[0], azione as Azione, orario, c, await orariLiberi(c))
-        : null;
-    const esito = motivo ? { errore: motivo } : await spedisciBozza(b.id);
-    if ('errore' in esito) {
-      await passaAllaPersona(b.leadId, b.lead.ragioneSociale, esito.errore);
-      await db.bozzaEmail.updateMany({ where: { id: b.id, stato: 'IN_CODA' }, data: { stato: 'DA_APPROVARE' } });
-      await db.bozzaEmail.updateMany({ where: { id: b.id, stato: 'RISPOSTA_PRONTA' }, data: { modelloLlm: 'workers-ai' } });
-      continue;
-    }
-    partite++;
-
-    if (orario) {
-      await db.call.create({ data: { leadId: b.leadId, inizio: new Date(`${orario}:00Z`), stato: 'CONFERMATA' } });
-      await db.lead.update({ where: { id: b.leadId }, data: { stato: 'CALL_FISSATA' } });
-      await db.eventoLog.create({ data: { leadId: b.leadId, tipo: 'CALL_FISSATA', dettaglio: orario } });
-      await riprendi(b.leadId);
-      await avvisa(`Call fissata: ${b.lead.ragioneSociale}`, `${b.lead.ragioneSociale} ha accettato una call ${orarioLeggibile(orario)}.\nMandagli il link o il numero a cui sentirvi.`);
-    } else if (azione === 'WHATSAPP') {
-      await riprendi(b.leadId);
-      await avvisa(`Contatto WhatsApp: ${b.lead.ragioneSociale}`, `${b.lead.ragioneSociale} ha lasciato il suo numero. Lo trovi in «Risposte», con il tasto per aprire la chat.`);
-    }
+  const b = pronte[0];
+  if (!b) return 0;
+  const esito = await spedisciAffidata(b, c);
+  if (!esito) return 0;
+  if ('errore' in esito) {
+    await passaAllaPersona(b.leadId, b.lead.ragioneSociale, esito.errore);
+    await db.bozzaEmail.updateMany({ where: { id: b.id, stato: 'IN_CODA' }, data: { stato: 'DA_APPROVARE' } });
+    await db.bozzaEmail.updateMany({ where: { id: b.id, stato: 'RISPOSTA_PRONTA' }, data: { modelloLlm: 'workers-ai' } });
+    return 0;
   }
-  return partite;
+  return 1;
+}
+
+/** «Invia subito»: l'email programmata parte ora e lui continua a seguire il cliente. */
+export async function anticipa(leadId: string): Promise<{ ok: true } | { errore: string }> {
+  if (String(process.env.INVIO_ATTIVO).toLowerCase() !== 'true') return { errore: 'L’invio vero è spento.' };
+  const b = await db.bozzaEmail.findFirst({
+    where: { leadId, OR: [{ stato: 'IN_CODA' }, { stato: 'RISPOSTA_PRONTA', modelloLlm: { startsWith: 'auto:' } }] },
+    include: { lead: true },
+  });
+  const esito = b && (await spedisciAffidata(b, await leggiAuto()));
+  return esito ?? { errore: 'Non c’è più un’email programmata: ricarica la pagina.' };
+}
+
+type Affidata = Prisma.BozzaEmailGetPayload<{ include: { lead: true } }>;
+
+/** Null se il cliente non e' piu' affidato. Un errore non cambia niente: decide chi chiama. */
+async function spedisciAffidata(b: Affidata, c: ConfigAuto): Promise<{ ok: true } | { errore: string } | null> {
+  if (!(await affidato(b.leadId)) || ['NON_CONTATTABILE', 'SCARTATO', 'CLIENTE'].includes(b.lead.stato)) return null;
+  const [, azione, ...resto] = (b.modelloLlm ?? '').split(':');
+  const orario = azione === 'CALL' ? resto.join(':') : null;
+
+  // Nel frattempo l'orario puo' essere stato preso o i limiti cambiati
+  const motivo =
+    b.stato === 'RISPOSTA_PRONTA'
+      ? controlla(b.corpo.split('\n\n—\n')[0], azione as Azione, orario, c, await orariLiberi(c))
+      : null;
+  const esito = motivo ? { errore: motivo } : await spedisciBozza(b.id);
+  if ('errore' in esito) return esito;
+
+  if (orario) {
+    await db.call.create({ data: { leadId: b.leadId, inizio: new Date(`${orario}:00Z`), stato: 'CONFERMATA' } });
+    await db.lead.update({ where: { id: b.leadId }, data: { stato: 'CALL_FISSATA' } });
+    await db.eventoLog.create({ data: { leadId: b.leadId, tipo: 'CALL_FISSATA', dettaglio: orario } });
+    await riprendi(b.leadId);
+    await avvisa(`Call fissata: ${b.lead.ragioneSociale}`, `${b.lead.ragioneSociale} ha accettato una call ${orarioLeggibile(orario)}.\nMandagli il link o il numero a cui sentirvi.`);
+  } else if (azione === 'WHATSAPP') {
+    await riprendi(b.leadId);
+    await avvisa(`Contatto WhatsApp: ${b.lead.ragioneSociale}`, `${b.lead.ragioneSociale} ha lasciato il suo numero. Lo trovi in «Risposte», con il tasto per aprire la chat.`);
+  }
+  return { ok: true };
 }
 
 /** Il sistema si ferma con questo cliente e lo dice. */
