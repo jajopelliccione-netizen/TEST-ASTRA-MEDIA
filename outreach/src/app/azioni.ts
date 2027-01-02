@@ -1,17 +1,19 @@
 'use server';
 
+import { adessoInItalia } from '@/lib/calendario';
+import { primoGiorno } from '@/lib/quando';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { db } from '@/lib/db';
 import { STATI_LEAD, type StatoLead } from '@/lib/tipi';
 import { analizzaSito } from '@/worker/analisi';
 import { preparaScheda } from '@/worker/prepara';
-import { anticipa, affida, leggiAuto, orarioLeggibile, riprendi, salvaAuto } from '@/worker/auto';
+import { salvaPiano, anticipa, affida, leggiAuto, orarioLeggibile, riprendi, salvaAuto } from '@/worker/auto';
 import { ricorda } from '@/worker/memoria';
 import { decidi } from '@/worker/risposte';
 import { PREFISSO_RICHIESTA } from '@/worker/impara';
 import { imparaCorrezione, spedisciBozza } from '@/worker/spedisci';
-import { inviaProva } from '@/worker/invio';
+import { inviateOggi, inviaProva } from '@/worker/invio';
 import { generaEmail, riscrivi } from '@/worker/email';
 
 /** Scrive una riga nel diario. Non deve mai far fallire l'azione principale. */
@@ -246,6 +248,21 @@ export async function salvaAutomatico(_prima: unknown, form: FormData) {
   await salvaAuto(c);
   revalidatePath('/automatico');
   revalidatePath('/approvazioni');
+  return { ok: true };
+}
+
+/** «Prossimi invii»: quante prime email nel primo giorno utile. Vale solo per quel giorno. */
+export async function scegliInvii(_prima: unknown, form: FormData): Promise<{ ok?: boolean; errore?: string }> {
+  const t = testo(form, 'quante');
+  if (!/^\d{1,3}$/.test(t)) return { errore: 'Scrivi un numero.' };
+  const quante = Number(t);
+  const { giorno, da, posti } = primoGiorno();
+  if (testo(form, 'giorno') !== giorno) return { errore: 'Il giorno è cambiato: ricarica la pagina.' };
+  const gia = giorno === adessoInItalia().giorno ? await inviateOggi() : 0;
+  if (quante < gia) return { errore: `Oggi ne sono già partite ${gia}.` };
+  if (quante > gia + posti) return { errore: `In quel giorno ce ne stanno al massimo ${gia + posti}, una ogni cinque minuti.` };
+  await salvaPiano({ giorno, quante, da, gia });
+  revalidatePath('/automatico');
   return { ok: true };
 }
 

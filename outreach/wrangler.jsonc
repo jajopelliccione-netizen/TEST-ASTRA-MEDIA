@@ -42,7 +42,7 @@
     "URL_DISISCRIZIONE": "https://astragency.it/api/disiscrizione",
     "URL_API_SITO": "https://astragency.it/api"
   },
-  // 1: manda una prima email ogni mezz'ora, 7-16 UTC (8-17 in Italia d'inverno, 9-18 d'estate).
-  // 2: cerca attivita' e prepara le bozze, giorno e notte. 3: legge le risposte e manda quelle pronte.
+  // 1: impara dalle correzioni, una volta al giorno.
+  // 2: manda le prime email quando tocca a loro, cerca attivita' e prepara le bozze, giorno e notte. 3: legge le risposte e manda quelle pronte.
   "triggers": { "crons": ["*/30 7-16 * * *", "4,9,14,19,24,29,34,39,44,49,54,59 * * * *", "2,7,12,17,22,27,32,37,42,47,52,57 * * * *"] }
 }

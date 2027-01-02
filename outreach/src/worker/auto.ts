@@ -8,7 +8,9 @@
 import type { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
 import { adessoInItalia, festivo, giornoSettimana, momentoAdatto } from '@/lib/calendario';
-import { partenza, prevedi } from '@/lib/quando';
+import { partenza, prevedi, toccaAdesso, type Piano } from '@/lib/quando';
+import { leggiJson } from '@/lib/util';
+import { inviateOggi } from './invio';
 import { spedisciBozza } from './spedisci';
 
 export type ConfigAuto = {
@@ -127,9 +129,18 @@ export async function troppeRepliche(leadId: string): Promise<boolean> {
   return (await db.bozzaEmail.count({ where: { leadId, stato: 'APPROVATA', modelloLlm: { startsWith: 'auto:' } } })) >= MAX_REPLICHE;
 }
 
+/** Quante prime email ha scelto il titolare per un giorno, se l'ha fatto. */
+export async function leggiPiano(): Promise<Piano | null> {
+  return leggiJson<Piano | null>((await db.impostazione.findUnique({ where: { chiave: 'piano_invii' } }))?.valore, null);
+}
+export async function salvaPiano(p: Piano): Promise<void> {
+  const valore = JSON.stringify(p);
+  await db.impostazione.upsert({ where: { chiave: 'piano_invii' }, create: { chiave: 'piano_invii', valore }, update: { valore } });
+}
+
 /**
  * Spedisce cio' che e' pronto per i clienti affidati, una email per giro: le
- * prime ogni mezz'ora, le risposte ogni cinque minuti e solo dopo la loro attesa.
+ * prime quando tocca a loro (vedi quando.ts), le risposte solo dopo la loro attesa.
  * Solo con l'invio vero acceso: una prova segnerebbe come contattati clienti che
  * non hanno ricevuto niente.
  */
@@ -150,6 +161,8 @@ export async function lavoraCoda(quali: 'prime' | 'risposte'): Promise<number> {
       })
     ).filter((b) => partenza(b.id, b.creataIl) <= adesso);
   } else {
+    const [piano, partite] = await Promise.all([leggiPiano(), inviateOggi()]);
+    if (!toccaAdesso(piano, partite, adesso)) return 0;
     pronte = await db.bozzaEmail.findMany({ where: { stato: 'IN_CODA' }, orderBy: { decisaIl: 'asc' }, take: 1, include: { lead: true } });
   }
 
@@ -214,11 +227,11 @@ export async function passaAllaPersona(leadId: string, nome: string, motivo: str
 }
 
 /** Quando esce ogni email in coda (per id della bozza), o perche' e' ferma. */
-export async function uscite(): Promise<{ ferma: string } | { quando: Map<string, Date> }> {
+export async function uscite(): Promise<{ ferma: string } | { quando: Map<string, Date>; giorni: Array<[giorno: string, quante: number]>; inCoda: number }> {
   if (String(process.env.INVIO_ATTIVO).toLowerCase() !== 'true') return { ferma: 'l’invio vero è spento' };
   if (!(await leggiAuto()).acceso) return { ferma: '«Automatico» è spento' };
   const spedibile = { lead: { stato: { notIn: ['NON_CONTATTABILE', 'SCARTATO', 'CLIENTE'] } } };
-  const [risposte, prime] = await Promise.all([
+  const [risposte, prime, piano, partite] = await Promise.all([
     db.bozzaEmail.findMany({
       where: { stato: 'RISPOSTA_PRONTA', modelloLlm: { startsWith: 'auto:' }, ...spedibile },
       orderBy: { creataIl: 'asc' },
@@ -229,13 +242,22 @@ export async function uscite(): Promise<{ ferma: string } | { quando: Map<string
       where: { stato: 'IN_CODA', ...spedibile },
       orderBy: { decisaIl: 'asc' },
       select: { id: true },
-      take: 200,
+      take: 1000,
     }),
+    leggiPiano(),
+    inviateOggi(),
   ]);
-  return {
-    quando: prevedi({
-      risposte: risposte.map((b) => ({ id: b.id, dal: partenza(b.id, b.creataIl) })),
-      prime: prime.map((b) => b.id),
-    }),
-  };
+  const quando = prevedi({
+    risposte: risposte.map((b) => ({ id: b.id, dal: partenza(b.id, b.creataIl) })),
+    prime: prime.map((b) => b.id),
+    piano,
+    partite,
+  });
+  const giorni = new Map<string, number>();
+  for (const { id } of prime) {
+    // Fra le 9 e le 18 italiane il giorno UTC e' lo stesso
+    const g = quando.get(id)?.toISOString().slice(0, 10);
+    if (g) giorni.set(g, (giorni.get(g) ?? 0) + 1);
+  }
+  return { quando, giorni: [...giorni], inCoda: prime.length };
 }

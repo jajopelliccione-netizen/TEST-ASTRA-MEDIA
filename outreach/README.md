@@ -163,9 +163,10 @@ cliente (`src/worker/auto.ts`) finché fissa una call o riceve un numero WhatsAp
 - ogni replica passa da `controlla()`: prezzi nella fascia, orari liberi, niente
   sconti, garanzie o link. Al primo dubbio si ferma e avvisa. Prove: `prove/automatico.ts`.
 
-- **Ogni mezz'ora, 7-16 UTC** (`/api/ciclo`): manda una prima email approvata.
-  Se non ce ne sono, una volta al giorno rilegge correzioni e reazioni e aggiorna «Imparato».
-- **Ogni cinque minuti, giorno e notte** (`/api/schede`): cerca attività nei capoluoghi di
+- **Ogni mezz'ora, 7-16 UTC** (`/api/ciclo`): una volta al giorno rilegge correzioni e reazioni e aggiorna «Imparato».
+- **Ogni cinque minuti, giorno e notte** (`/api/schede`): in orario manda le
+  prime email approvate, una ogni mezz'ora o quante ne sceglie il titolare per il primo
+  giorno utile («Prossimi invii», `src/lib/quando.ts`). Negli altri giri cerca attività nei capoluoghi di
   tutta Italia (`src/lib/citta.ts`, o solo in `RICERCA_CITTA` se impostata), guarda il sito, prepara scheda e bozza in «Da inviare». Fino a
   `BOZZE_AL_GIORNO`, e si ferma con `BOZZE_IN_ATTESA_MAX` bozze in coda. Se il
   limite gratuito di Groq finisce, poche bozze le scrive Workers AI e le altre restano col
@@ -226,6 +227,6 @@ Ancora da fare, e **nessuna email deve partire prima**:
 5. SPF, DKIM e DMARC sul dominio secondario, **prima** del primo invio.
 
 Sul volume non c'è un tetto, per scelta del titolare. In automatico parte una prima
-email ogni mezz'ora (al massimo 18 al giorno); quelle mandate a mano si aggiungono,
+email ogni mezz'ora (18 al giorno, salvo scelta diversa per un giorno); quelle mandate a mano si aggiungono,
 e conviene salire piano. Un dominio nuovo che manda 500 email il primo giorno
 finisce nello spam e non ne esce più.

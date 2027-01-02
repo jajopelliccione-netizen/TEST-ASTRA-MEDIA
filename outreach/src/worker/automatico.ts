@@ -9,7 +9,7 @@
 import { CITTA } from '@/lib/citta';
 import { db } from '@/lib/db';
 import { lavoraCoda } from './auto';
-import { andamento, convenienza, impara, leggi, scrivi, type Andamento } from './impara';
+import { andamento, convenienza, leggi, scrivi, type Andamento } from './impara';
 import { leggiJson } from '@/lib/util';
 import { ricordaArchivio } from './memoria';
 import { preparaScheda } from './prepara';
@@ -59,17 +59,6 @@ export type Resoconto = {
 
 const acceso = () => String(process.env.AUTOMATICO_ATTIVO).toLowerCase() === 'true';
 
-/** Ogni mezz'ora: manda una prima email approvata, oppure impara dalle correzioni. */
-export async function cicloAutomatico(): Promise<{ partite: number }> {
-  if (!acceso()) return { partite: 0 };
-  const partite = await lavoraCoda('prime').catch((e) => {
-    console.error('coda:', e instanceof Error ? e.message : e);
-    return 0;
-  });
-  if (!partite) await impara();
-  return { partite };
-}
-
 /** L'andamento legge tutto l'archivio: per scegliere chi esaminare basta quello di oggi. */
 async function andamentoDiOggi(): Promise<Andamento[]> {
   const oggi = new Date().toISOString().slice(0, 10);
@@ -80,11 +69,17 @@ async function andamentoDiOggi(): Promise<Andamento[]> {
   return dati;
 }
 
-/** Ogni cinque minuti, giorno e notte: prepara una bozza e tiene piena la scorta. */
+/** Ogni cinque minuti, giorno e notte: manda una prima email se tocca a lei, altrimenti prepara una bozza e tiene piena la scorta. */
 export async function preparaSchede({ budgetMs = 22_000 } = {}): Promise<Resoconto> {
   const r: Resoconto = { nuovi: 0, bozze: 0, scartati: 0 };
   if (!acceso()) return { ...r, motivo: 'AUTOMATICO_ATTIVO non è "true".' };
   const scadenza = Date.now() + budgetMs;
+  const partite = await lavoraCoda('prime').catch((e) => {
+    console.error('coda:', e instanceof Error ? e.message : e);
+    return 0;
+  });
+  // Il resto al giro dopo: ogni giro ha un numero massimo di letture
+  if (partite) return { ...r, motivo: 'Partita una prima email.' };
 
   const inizioGiorno = new Date();
   inizioGiorno.setHours(0, 0, 0, 0);

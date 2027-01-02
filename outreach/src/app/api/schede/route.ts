@@ -1,4 +1,4 @@
-/** Ogni cinque minuti: cerca attivita' e prepara una bozza. Non manda email. */
+/** Ogni cinque minuti: manda una prima email gia' approvata, se tocca a lei, oppure cerca attivita' e prepara una bozza. */
 import { segretoGiusto } from '@/lib/segreto';
 import { preparaSchede } from '@/worker/automatico';
 

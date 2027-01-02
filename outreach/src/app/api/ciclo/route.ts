@@ -1,33 +1,16 @@
-/**
- * L'unico ingresso dal quale il ciclo automatico puo' essere avviato da
- * fuori: lo chiama il lavoro pianificato di Cloudflare (worker-cf.js).
- *
- * E' l'unica rotta che il middleware lascia passare senza accesso, perche' un
- * lavoro pianificato non ha un cookie di sessione. Al posto del cookie c'e'
- * un segreto: CRON_SEGRETO, confrontato in tempo costante per non lasciare
- * capire dai tempi di risposta quanti caratteri iniziali sono giusti.
- *
- * Chi avesse il segreto potrebbe solo anticipare una prima email gia' approvata,
- * negli orari consentiti.
- */
-
+/** Ogni mezz'ora di giorno: una volta al giorno impara da correzioni e reazioni. Non manda email. */
 import { segretoGiusto } from '@/lib/segreto';
-import { cicloAutomatico } from '@/worker/automatico';
+import { impara } from '@/worker/impara';
 
 export const dynamic = 'force-dynamic';
 
 export async function POST(richiesta: Request) {
-  if (!segretoGiusto(richiesta.headers.get('authorization'))) {
+  if (!segretoGiusto(richiesta.headers.get('authorization')))
     return Response.json({ errore: 'Non autorizzato' }, { status: 401 });
-  }
-
+  if (String(process.env.AUTOMATICO_ATTIVO).toLowerCase() !== 'true') return Response.json({ imparato: null });
   try {
-    const resoconto = await cicloAutomatico();
-    return Response.json(resoconto);
+    return Response.json({ imparato: await impara() });
   } catch (e) {
-    return Response.json(
-      { errore: e instanceof Error ? e.message : String(e) },
-      { status: 500 },
-    );
+    return Response.json({ errore: e instanceof Error ? e.message : String(e) }, { status: 500 });
   }
 }

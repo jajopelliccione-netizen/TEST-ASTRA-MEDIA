@@ -28,8 +28,12 @@ export function adessoInItalia(ora = new Date()): { giorno: string; ora: string 
   return { giorno, ora: orario.slice(0, 5) };
 }
 
+export function feriale(giorno: string): boolean {
+  const g = giornoSettimana(giorno);
+  return g >= 1 && g <= 5 && !festivo(giorno);
+}
+
 export function momentoAdatto(quando = new Date()): boolean {
   const { giorno, ora } = adessoInItalia(quando);
-  const g = giornoSettimana(giorno);
-  return g >= 1 && g <= 5 && !festivo(giorno) && ora >= '09:00' && ora < '18:00';
+  return feriale(giorno) && ora >= '09:00' && ora < '18:00';
 }

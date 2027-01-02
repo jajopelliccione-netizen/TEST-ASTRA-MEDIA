@@ -1,19 +1,34 @@
 import Link from 'next/link';
 import { riprendiCliente } from '@/app/azioni';
+import { ProssimiInvii } from '@/componenti/ProssimiInvii';
 import { InviaSubito } from '@/componenti/InviaSubito';
 import { ModuloAutomatico } from '@/componenti/ModuloAutomatico';
 import { ProvaConversazione } from '@/componenti/ProvaConversazione';
 import { db } from '@/lib/db';
-import { giornoEOra } from '@/lib/quando';
-import { leggiAuto, uscite } from '@/worker/auto';
+import { adessoInItalia } from '@/lib/calendario';
+import { giornoEOra, primoGiorno } from '@/lib/quando';
+import { leggiAuto, leggiPiano, uscite } from '@/worker/auto';
+import { inviateOggi } from '@/worker/invio';
 import { SETTORI_OSM } from '@/worker/ricerca';
 
 export const dynamic = 'force-dynamic';
 
+/** Quanti giorni elencare dopo il primo. */
+const GIORNI_DOPO = 5;
+const MOSTRATI = 80;
+const nomeGiorno = (g: string) => {
+  const t = new Date(`${g}T12:00:00Z`).toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  return t[0].toUpperCase() + t.slice(1);
+};
+
 export default async function Automatico() {
-  const [c, affidati] = await Promise.all([
+  const [c, coda, piano, partite, quanti, affidati] = await Promise.all([
     leggiAuto(),
-    db.impostazione.findMany({ where: { chiave: { startsWith: 'auto:' } }, take: 80 }),
+    uscite(),
+    leggiPiano(),
+    inviateOggi(),
+    db.impostazione.count({ where: { chiave: { startsWith: 'auto:' } } }),
+    db.impostazione.findMany({ where: { chiave: { startsWith: 'auto:' } }, take: MOSTRATI }),
   ]);
   const clienti = affidati.length
     ? await db.lead.findMany({
@@ -31,10 +46,26 @@ export default async function Automatico() {
         },
       })
     : [];
-  const coda = clienti.some((l) => l.bozze.length) ? await uscite() : null;
   const prossima = (l: (typeof clienti)[number]) => {
-    const quando = coda && 'quando' in coda && l.bozze[0] ? coda.quando.get(l.bozze[0].id) : undefined;
+    const quando = 'quando' in coda && l.bozze[0] ? coda.quando.get(l.bozze[0].id) : undefined;
     return quando ? `Prossima email ${giornoEOra(quando)}` : l.stato === 'APPROVATA' ? 'Prima email in coda' : 'Conversazione aperta';
+  };
+  const primo = primoGiorno();
+  const oggi = primo.giorno === adessoInItalia().giorno;
+  const gia = oggi ? partite : 0;
+  const giorni = 'giorni' in coda ? coda.giorni : [];
+  const dopo = giorni.filter(([g]) => g !== primo.giorno);
+  const invii = {
+    giorno: primo.giorno,
+    nome: oggi ? 'Oggi' : nomeGiorno(primo.giorno),
+    quante: piano?.giorno === primo.giorno ? piano.quante : gia + primo.normali,
+    massimo: gia + primo.posti,
+    gia,
+    partono: giorni.find(([g]) => g === primo.giorno)?.[1] ?? 0,
+    inCoda: 'inCoda' in coda ? coda.inCoda : 0,
+    ferma: 'ferma' in coda ? coda.ferma : null,
+    dopo: dopo.slice(0, GIORNI_DOPO).map(([g, quante]) => ({ nome: nomeGiorno(g), quante })),
+    oltre: dopo.slice(GIORNI_DOPO).reduce((n, [, q]) => n + q, 0),
   };
   const invioVero = String(process.env.INVIO_ATTIVO).toLowerCase() === 'true';
 
@@ -51,9 +82,15 @@ export default async function Automatico() {
             <strong>Invio vero spento.</strong> Le email restano in coda.
           </div>
         )}
-        <div className="riquadro">
-          <ModuloAutomatico c={c} />
-        </div>
+      </div>
+
+      <h2 className="titoletto">Prossimi invii</h2>
+      {/* La chiave rimonta il numero con quello salvato */}
+      <ProssimiInvii d={invii} key={`${invii.giorno}/${invii.quante}`} />
+
+      <h2 className="titoletto">Come lavora</h2>
+      <div className="riquadro">
+        <ModuloAutomatico c={c} />
       </div>
 
       <h2 className="titoletto">Clienti che segue</h2>
@@ -87,6 +124,7 @@ export default async function Automatico() {
             );
           })
         )}
+        {quanti > affidati.length && <div className="vuoto">Altri {quanti - affidati.length} in «Clienti»</div>}
       </div>
 
       <h2 className="titoletto">Mettilo alla prova</h2>
