@@ -4,7 +4,9 @@ import { ChiediAdattamento } from '@/componenti/Sfondo';
 import { ProvaVera } from '@/componenti/ProvaVera';
 import { ListaSchede } from '@/componenti/ListaSchede';
 import type { DatiScheda } from '@/componenti/SchedaInvio';
+import { mettiTutteInFila } from '@/app/azioni';
 import { serveAdattare } from '@/worker/adatta';
+import { leggiAuto } from '@/worker/auto';
 import { motiviPerNonInviare, inviateOggi } from '@/worker/invio';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +16,7 @@ const PER_PAGINA = 5;
 
 export default async function DaInviare() {
   const dove = { stato: 'DA_APPROVARE' };
-  const [bozze, inTutto, partiteOggi, serve] = await Promise.all([
+  const [bozze, inTutto, partiteOggi, serve, auto] = await Promise.all([
     db.bozzaEmail.findMany({
       where: dove,
       orderBy: { creataIl: 'asc' },
@@ -24,6 +26,7 @@ export default async function DaInviare() {
     db.bozzaEmail.count({ where: dove }),
     inviateOggi(),
     serveAdattare(),
+    leggiAuto(),
   ]);
 
   // Una lettura sola per tutte le schede. L'elenco del sito si riallinea al
@@ -56,6 +59,7 @@ export default async function DaInviare() {
     })),
   );
 
+  const sole = auto.acceso && auto.daSolo;
   const invioVero = String(process.env.INVIO_ATTIVO).toLowerCase() === 'true';
 
   return (
@@ -63,13 +67,22 @@ export default async function DaInviare() {
       <header className="testata">
         <h1>Da inviare</h1>
         <p className="sottotitolo">
-          Approva, e da lì scrive e risponde lui. Oggi partite {partiteOggi}.
+          {sole ? 'Le nuove partono da sole: qui restano quelle da guardare.' : 'Approva, e da lì scrive e risponde lui.'} Oggi partite{' '}
+          {partiteOggi}.
         </p>
       </header>
 
       <ChiediAdattamento serve={serve} />
 
       <div className="pila">
+        {sole && inTutto > 1 && (
+          <form action={mettiTutteInFila}>
+            <button className="btn principale" type="submit">
+              Metti in fila anche queste
+            </button>
+            <p className="nota">Restano qui solo quelle con un dubbio o già fermate.</p>
+          </form>
+        )}
         {!invioVero && (
           <div className="avviso">
             <strong>Invio vero spento.</strong> Le aziende non ricevono niente.

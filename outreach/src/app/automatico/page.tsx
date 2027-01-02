@@ -63,6 +63,7 @@ export default async function Automatico() {
     gia,
     partono: giorni.find(([g]) => g === primo.giorno)?.[1] ?? 0,
     inCoda: 'inCoda' in coda ? coda.inCoda : 0,
+    daSolo: c.acceso && c.daSolo,
     ferma: 'ferma' in coda ? coda.ferma : null,
     dopo: dopo.slice(0, GIORNI_DOPO).map(([g, quante]) => ({ nome: nomeGiorno(g), quante })),
     oltre: dopo.slice(GIORNI_DOPO).reduce((n, [, q]) => n + q, 0),
@@ -73,7 +74,7 @@ export default async function Automatico() {
     <>
       <header className="testata">
         <h1>Automatico</h1>
-        <p className="sottotitolo">Segue i clienti che approvi finché fissano una call o lasciano un numero.</p>
+        <p className="sottotitolo">{c.daSolo ? 'Trova i clienti, scrive e risponde' : 'Segue i clienti che approvi'}, finché fissano una call o lasciano un numero.</p>
       </header>
 
       <div className="pila">
@@ -96,7 +97,7 @@ export default async function Automatico() {
       <h2 className="titoletto">Clienti che segue</h2>
       <div className="elenco">
         {clienti.length === 0 ? (
-          <div className="vuoto">Nessuno, per ora. Approvane uno in «Da inviare».</div>
+          <div className="vuoto">{c.daSolo ? 'Nessuno, per ora. I prossimi arrivano da soli.' : 'Nessuno, per ora. Approvane uno in «Da inviare».'}</div>
         ) : (
           clienti.map((l) => {
             const continuo = (

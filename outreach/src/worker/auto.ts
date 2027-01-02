@@ -10,11 +10,14 @@ import { db } from '@/lib/db';
 import { adessoInItalia, festivo, giornoSettimana, momentoAdatto } from '@/lib/calendario';
 import { partenza, prevedi, toccaAdesso, type Piano } from '@/lib/quando';
 import { leggiJson } from '@/lib/util';
+import { cosaMancaPerLegge } from './email';
 import { inviateOggi } from './invio';
 import { spedisciBozza } from './spedisci';
 
 export type ConfigAuto = {
   acceso: boolean;
+  /** Le bozze nuove vanno in fila senza aspettare un'approvazione */
+  daSolo: boolean;
   giorni: number[];
   dalle: string;
   alle: string;
@@ -22,7 +25,7 @@ export type ConfigAuto = {
   massimo: number | null;
 };
 
-const VUOTA: ConfigAuto = { acceso: false, giorni: [], dalle: '10:00', alle: '18:00', minimo: null, massimo: null };
+const VUOTA: ConfigAuto = { acceso: false, daSolo: true, giorni: [], dalle: '10:00', alle: '18:00', minimo: null, massimo: null };
 const MAX_REPLICHE = 6;
 
 export async function leggiAuto(): Promise<ConfigAuto> {
@@ -127,6 +130,42 @@ export async function avvisa(oggetto: string, testo: string): Promise<void> {
 
 export async function troppeRepliche(leadId: string): Promise<boolean> {
   return (await db.bozzaEmail.count({ where: { leadId, stato: 'APPROVATA', modelloLlm: { startsWith: 'auto:' } } })) >= MAX_REPLICHE;
+}
+
+/** Promesse che nessuno ha riletto: queste restano in «Da inviare». */
+const PROMESSE = /gratis|gratuit|garan(?:t|zi)|\d\s*%|prim[oi] su google|raddoppi/i;
+export const puoAndareDaSola = (oggetto: string, corpo: string) =>
+  !PROMESSE.test(`${oggetto}\n${corpo}`) && !/\[INSERISCI/i.test(corpo) && !cosaMancaPerLegge(corpo).length;
+
+/** Mette in fila le bozze in attesa, al massimo ottanta per volta. Torna quante. */
+export async function mettiInFila(leadId?: string): Promise<number> {
+  if (!(await leggiAuto()).acceso) return 0;
+  const bozze = await db.bozzaEmail.findMany({
+    where: {
+      stato: 'DA_APPROVARE',
+      ...(leadId ? { leadId } : {}),
+      // Chi e' gia' stato fermato una volta tornerebbe a fermarsi
+      lead: { email: { not: null }, stato: 'BOZZA_PRONTA', eventi: { none: { tipo: { in: ['PASSA_A_TE', 'RIPRESO_A_MANO'] } } } },
+    },
+    orderBy: { creataIl: 'asc' },
+    select: { id: true, leadId: true, oggetto: true, corpo: true },
+    take: 80,
+  });
+  const buone = bozze.filter((b) => puoAndareDaSola(b.oggetto, b.corpo));
+  if (!buone.length) return 0;
+  const lead = buone.map((b) => b.leadId);
+  const gia = new Set(
+    (await db.impostazione.findMany({ where: { chiave: { in: lead.map(chiaveLead) } }, select: { chiave: true } })).map((x) => x.chiave),
+  );
+  const nuovi = lead.filter((l) => !gia.has(chiaveLead(l)));
+  if (nuovi.length) await db.impostazione.createMany({ data: nuovi.map((l) => ({ chiave: chiaveLead(l), valore: 'si' })) });
+  await db.lead.updateMany({ where: { id: { in: lead } }, data: { stato: 'APPROVATA' } });
+  const { count } = await db.bozzaEmail.updateMany({
+    where: { id: { in: buone.map((b) => b.id) }, stato: 'DA_APPROVARE' },
+    data: { stato: 'IN_CODA', decisaIl: new Date() },
+  });
+  await db.eventoLog.create({ data: { leadId: leadId ?? null, tipo: 'AFFIDATO', dettaglio: leadId ? 'Da solo' : `${count} messe in fila insieme` } });
+  return count;
 }
 
 /** Quante prime email ha scelto il titolare per un giorno, se l'ha fatto. */

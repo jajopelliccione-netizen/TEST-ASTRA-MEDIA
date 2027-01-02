@@ -15,6 +15,7 @@ type Dati = {
   gia: number;
   partono: number;
   inCoda: number;
+  daSolo: boolean;
   ferma: string | null;
   dopo: Array<{ nome: string; quante: number }>;
   oltre: number;
@@ -30,17 +31,18 @@ export function ProssimiInvii({ d }: { d: Dati }) {
 
   return (
     <div className="elenco">
-      <form action={salva} className="voce a-capo">
-        <input type="hidden" name="giorno" value={d.giorno} />
+      <form action={salva}>
+        <div className="voce a-capo">
         <div>
           <div className="nome">{d.nome}</div>
           <div className="tenue" role="status">
             {d.ferma
               ? `Fermo: ${d.ferma}`
-              : `${d.gia ? `${d.gia} già partite, ${d.partono} in arrivo` : d.partono ? `Partono ${email(d.partono)}` : 'Non parte niente'}`}
+              : `${d.gia ? `${d.gia} già ${d.gia === 1 ? 'partita' : 'partite'}, ${d.partono} in arrivo` : d.partono ? `Partono ${email(d.partono)}` : 'Non parte niente'}`}
           </div>
         </div>
         <div className="tasti">
+          <input type="hidden" name="giorno" value={d.giorno} />
           <div className="contatore">
             <button type="button" aria-label="Una in meno" onClick={() => cambia(-1)} disabled={scelte <= d.gia}>
               −
@@ -60,13 +62,14 @@ export function ProssimiInvii({ d }: { d: Dati }) {
             {inCorso ? 'Salvo…' : 'Salva'}
           </button>
         </div>
+        </div>
       </form>
       {(esito?.errore || scelte > SOGLIA_SPAM || scelte - d.gia > d.inCoda) && (
         <div className="voce">
           <p className="nota" role={esito?.errore ? 'alert' : undefined}>
             {esito?.errore ??
               [
-                scelte - d.gia > d.inCoda && `In coda ce ne sono ${d.inCoda}: per arrivare a ${scelte} approvane altre.`,
+                scelte - d.gia > d.inCoda && `In fila ce ne sono ${d.inCoda}${d.daSolo ? ', altre arrivano da sole.' : `: per arrivare a ${scelte} approvane altre.`}`,
                 scelte > SOGLIA_SPAM && `Sopra le ${SOGLIA_SPAM} al giorno, da un indirizzo nuovo, aumenta il rischio spam.`,
               ]
                 .filter(Boolean)

@@ -399,8 +399,10 @@ a.voce::after {
   opacity: 0.35;
   cursor: default;
 }
-.contatore input {
-  width: 3ch;
+.contatore input:not([type='checkbox'], [type='hidden']) {
+  width: 4ch;
+  flex: none;
+  min-height: 0;
   padding: 0;
   border: 0;
   background: none;

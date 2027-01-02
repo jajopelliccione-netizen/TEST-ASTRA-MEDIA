@@ -335,6 +335,9 @@ Formato: {"oggetto":"massimo 60 caratteri","corpo":"..."}`;
 const conosceIlGusto = (g: Gusti) =>
   Boolean(g.come_vuole_che_scriva || g.riassunto_di_come_vuole_i_messaggi || g.richieste_gia_fatte.length || g.esempi_di_correzioni.length);
 
+/** Sembrano pubblicita': meglio l'oggetto di partenza, che parla del loro cliente. */
+const OGGETTO_GENERICO = /\bonline\b|visibilit|presenza (?:web|digitale)|clienti persi/i;
+
 export const TESTO_NON_ADATTO = 'testo non adatto';
 
 /** Scrive l'email per quell'azienda come piace al titolare, firma compresa. */
@@ -352,7 +355,8 @@ export async function scriviSuMisura(
     email_di_partenza: { oggetto: base.oggetto, corpo: base.corpo },
   }, puoAspettare);
   if ('errore' in esito) return esito;
-  const oggetto = typeof esito.dati.oggetto === 'string' ? esito.dati.oggetto.trim() : '';
+  const proposto = typeof esito.dati.oggetto === 'string' ? esito.dati.oggetto.trim() : '';
+  const oggetto = OGGETTO_GENERICO.test(proposto) ? base.oggetto : proposto;
   const corpo = typeof esito.dati.corpo === 'string' ? senzaCertezze(senzaFirma(esito.dati.corpo)) : '';
   // Come si apre e quanto e' lunga, se lo ha detto il titolare, non lo decidiamo noi
   const suo = conosceIlGusto(gusto);

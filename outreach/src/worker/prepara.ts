@@ -6,6 +6,7 @@
 import { db } from '@/lib/db';
 import { analizzaSito, trovaSito, type EsitoAnalisi } from './analisi';
 import { componiEmail, personalizza } from './email';
+import { dominioRicevePosta } from './indirizzo';
 import { ricorda } from './memoria';
 import { EMAIL_VALIDA, SETTORI_OSM } from './ricerca';
 
@@ -92,7 +93,8 @@ export async function preparaScheda(lead: {
     return chiudi('SCARTATO', `Il sito ${lead.sitoUrl} non ci risponde: da controllare a mano.`);
 
   const dalSito = esito ? await contattiDalSito(esito) : null;
-  const email = lead.email ?? dalSito?.email ?? null;
+  // Quello scritto sul sito e' piu' fresco di quello della mappa, che spesso non esiste piu'
+  const email = dalSito?.email ?? lead.email;
   const instagram = dallaMappa('Instagram') ?? dalSito?.instagram ?? null;
   const facebook = dallaMappa('Facebook') ?? dalSito?.facebook ?? null;
   const difetti = esito?.problemi.filter((p) => PROBLEMA_CERTO.test(p)) ?? [];
@@ -148,6 +150,7 @@ export async function preparaScheda(lead: {
 
   if (esito && !difetti.length) return chiudi('SCARTATO', 'Ha già un sito senza problemi evidenti.');
   if (!email) return chiudi('NON_CONTATTABILE', 'Nessuna email trovata.');
+  if (!(await dominioRicevePosta(email))) return chiudi('NON_CONTATTABILE', `${email}: il dominio non riceve posta.`);
 
   if (email !== lead.email) {
     const [escluso, doppio] = await Promise.all([

@@ -8,7 +8,7 @@ import { db } from '@/lib/db';
 import { STATI_LEAD, type StatoLead } from '@/lib/tipi';
 import { analizzaSito } from '@/worker/analisi';
 import { preparaScheda } from '@/worker/prepara';
-import { salvaPiano, anticipa, affida, leggiAuto, orarioLeggibile, riprendi, salvaAuto } from '@/worker/auto';
+import { mettiInFila, salvaPiano, anticipa, affida, leggiAuto, orarioLeggibile, riprendi, salvaAuto } from '@/worker/auto';
 import { ricorda } from '@/worker/memoria';
 import { decidi } from '@/worker/risposte';
 import { PREFISSO_RICHIESTA } from '@/worker/impara';
@@ -235,6 +235,7 @@ export async function salvaAutomatico(_prima: unknown, form: FormData) {
   const ora = (k: string) => (/^\d\d:\d\d$/.test(testo(form, k)) ? testo(form, k) : '');
   const c = {
     acceso: testo(form, 'acceso') === 'si',
+    daSolo: testo(form, 'daSolo') === 'si',
     giorni: form.getAll('giorni').map(Number).filter((g) => g >= 0 && g <= 6),
     dalle: ora('dalle'),
     alle: ora('alle'),
@@ -249,6 +250,12 @@ export async function salvaAutomatico(_prima: unknown, form: FormData) {
   revalidatePath('/automatico');
   revalidatePath('/approvazioni');
   return { ok: true };
+}
+
+/** Mette in fila, in una volta, le bozze gia' in attesa. */
+export async function mettiTutteInFila(): Promise<void> {
+  await mettiInFila();
+  for (const p of ['/approvazioni', '/automatico']) revalidatePath(p);
 }
 
 /** «Prossimi invii»: quante prime email nel primo giorno utile. Vale solo per quel giorno. */

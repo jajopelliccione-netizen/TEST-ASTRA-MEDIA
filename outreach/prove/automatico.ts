@@ -2,7 +2,7 @@ import { festivo, momentoAdatto } from '../src/lib/calendario';
 import { giornoEOra, partenza, prevedi, primoGiorno, toccaAdesso, type Piano } from '../src/lib/quando';
 import { controlla, type ConfigAuto } from '../src/worker/auto';
 
-const c: ConfigAuto = { acceso: true, giorni: [2], dalle: '10:00', alle: '12:00', minimo: 400, massimo: 600 };
+const c: ConfigAuto = { acceso: true, daSolo: true, giorni: [2], dalle: '10:00', alle: '12:00', minimo: 400, massimo: 600 };
 const senza = { ...c, minimo: null, massimo: null };
 const liberi = ['2026-12-29T10:00', '2026-12-29T10:30'];
 const no = (t: string, a: 'RISPONDI' | 'CALL' = 'RISPONDI', o: string | null = null, k = c) => controlla(`Buongiorno, grazie per il messaggio. ${t}`, a, o, k, liberi) !== null;

@@ -159,6 +159,8 @@ Il primo contatto parte sempre da una scelta di una persona: «Invia email» (su
 cliente (`src/worker/auto.ts`) finché fissa una call o riceve un numero WhatsApp:
 
 - solo con `INVIO_ATTIVO` e l'interruttore in «Automatico» accesi;
+- con «Manda senza chiedermi» le prime email vanno in fila da sole (`mettiInFila`), tranne
+  quelle con promesse o dati mancanti, che restano in «Da inviare»;
 - solo lun-ven 9-18 ora italiana, mai nei festivi (`src/lib/calendario.ts`);
 - ogni replica passa da `controlla()`: prezzi nella fascia, orari liberi, niente
   sconti, garanzie o link. Al primo dubbio si ferma e avvisa. Prove: `prove/automatico.ts`.
@@ -166,7 +168,8 @@ cliente (`src/worker/auto.ts`) finché fissa una call o riceve un numero WhatsAp
 - **Ogni mezz'ora, 7-16 UTC** (`/api/ciclo`): una volta al giorno rilegge correzioni e reazioni e aggiorna «Imparato».
 - **Ogni cinque minuti, giorno e notte** (`/api/schede`): in orario manda le
   prime email approvate, una ogni mezz'ora o quante ne sceglie il titolare per il primo
-  giorno utile («Prossimi invii», `src/lib/quando.ts`). Negli altri giri cerca attività nei capoluoghi di
+  giorno utile («Prossimi invii», `src/lib/quando.ts`). Prima di scrivere controlla che il dominio
+  riceva posta (`src/worker/indirizzo.ts`). Negli altri giri cerca attività nei capoluoghi di
   tutta Italia (`src/lib/citta.ts`, o solo in `RICERCA_CITTA` se impostata), guarda il sito, prepara scheda e bozza in «Da inviare». Fino a
   `BOZZE_AL_GIORNO`, e si ferma con `BOZZE_IN_ATTESA_MAX` bozze in coda. Se il
   limite gratuito di Groq finisce, poche bozze le scrive Workers AI e le altre restano col

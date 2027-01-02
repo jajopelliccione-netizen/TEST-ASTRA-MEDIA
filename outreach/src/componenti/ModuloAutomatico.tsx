@@ -5,7 +5,7 @@ import { salvaAutomatico } from '@/app/azioni';
 
 const GIORNI: Array<[number, string]> = [[1, 'Lun'], [2, 'Mar'], [3, 'Mer'], [4, 'Gio'], [5, 'Ven'], [6, 'Sab']];
 
-type Config = { acceso: boolean; giorni: number[]; dalle: string; alle: string; minimo: number | null; massimo: number | null };
+type Config = { acceso: boolean; daSolo: boolean; giorni: number[]; dalle: string; alle: string; minimo: number | null; massimo: number | null };
 
 export function ModuloAutomatico({ c }: { c: Config }) {
   const [esito, salva, inCorso] = useActionState<{ ok?: boolean; errore?: string } | null, FormData>(salvaAutomatico, null);
@@ -18,6 +18,13 @@ export function ModuloAutomatico({ c }: { c: Config }) {
           <p className="tenue">Lunedì-venerdì, 9-18. Mai nei festivi.</p>
         </div>
         <input type="checkbox" role="switch" name="acceso" value="si" defaultChecked={c.acceso} />
+      </label>
+      <label className="interruttore">
+        <div>
+          <h2>Manda senza chiedermi</h2>
+          <p className="tenue">Spento: le prime email aspettano il tuo sì.</p>
+        </div>
+        <input type="checkbox" role="switch" name="daSolo" value="si" defaultChecked={c.daSolo} />
       </label>
       <div className="campo">
         <span>Giorni per le call</span>

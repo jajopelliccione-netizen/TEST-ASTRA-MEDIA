@@ -18,6 +18,7 @@
 import { db } from '@/lib/db';
 import { cosaMancaPerLegge } from './email';
 import { linkDisiscrizione } from './disiscrizione';
+import { dominioRicevePosta } from './indirizzo';
 import { emailConosciuta } from './memoria';
 import { sincronizzaSoppressioni } from './soppressioni';
 
@@ -186,6 +187,9 @@ export async function inviaEmail(opzioni: {
   const eRisposta = rispostaA !== undefined;
 
   const motivi = await motiviPerNonInviare(destinatario, corpo);
+  // A chi ci ha scritto si risponde comunque
+  if (!motivi.length && !eRisposta && !(await dominioRicevePosta(destinatario)))
+    motivi.push(`L’indirizzo ${destinatario} non riceve posta: controlla che sia giusto.`);
   if (motivi.length > 0) return { ok: false, motivo: motivi.join(' '), bloccante: true };
 
   const mittenteEmail = process.env.MITTENTE_EMAIL!;
